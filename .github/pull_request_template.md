@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One or two sentences. Link the issue: "Closes #123". -->
+<!-- One or two sentences. Link the issue: "Closes #123" when this finishes it, "Part of #123" when it doesn't. The PR-links workflow lists every PR on its ticket. -->
 
 ## How it was checked
 

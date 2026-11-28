@@ -1,0 +1,33 @@
+name: PR links
+
+# #131 (solo_raid_predict#250): link every PR and its ticket both ways. The PR gets a
+# `Ticket: #n` line when it doesn't mention it; the ticket keeps one comment listing all
+# its PRs. The same script runs inside solo_raid_predict's CI job; this repo is public, so
+# a workflow of its own costs no Actions minutes. It never fails anything.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-links-${{ github.event.pull_request.number }}
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Link the PR and its ticket
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/pr_links.py pr "${{ github.event.pull_request.number }}"
