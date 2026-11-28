@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/bobmst/einkk.app/main/contracts/history.schema.json",
-  "title": "Forecast track record (draft 0.3.0)",
+  "title": "Forecast track record (draft 0.4.0)",
   "description": "Per season and server: our forecast and how it was graded, and/or the final 3% line. A final value comes from the maintainer's hand collection from community posts (JP's official-day lines included), our survey or our in-raid reports, never from another site's compiled data. The private engine writes it to the outbox.",
   "type": "object",
   "additionalProperties": false,
@@ -12,11 +12,16 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "0.3.0"
+      "const": "0.4.0"
     },
     "issued_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "path_from_season": {
+      "description": "The first season graded on its whole published path (an entry's `path`, 0.4.0). Seasons before it are graded on the forecast of record alone. Absent while no season is graded that way.",
+      "type": "integer",
+      "minimum": 1
     },
     "entries": {
       "description": "Newest season first. Empty before anything is published.",
@@ -151,6 +156,17 @@
             }
           ]
         },
+        "path": {
+          "description": "From path_from_season on: every forecast published for this server during the raid, graded against the final line. null until graded; absent before path_from_season.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/path"
+            }
+          ]
+        },
         "final": {
           "description": "The final 3% line, in 0.1B.",
           "type": "object",
@@ -229,6 +245,114 @@
           }
         }
       ]
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error_pct",
+        "hit_share",
+        "level",
+        "revisions",
+        "last"
+      ],
+      "properties": {
+        "error_pct": {
+          "description": "The mean miss over the raid: |100 x ln(forecast / final)| of each published forecast, each weighted by the hours it stood times how many of this server's players visit at that hour. About the % error, the same for an over and an under.",
+          "type": "number",
+          "minimum": 0
+        },
+        "hit_share": {
+          "description": "Weighted the same way: the share of that time the published range held the final line. null when no forecast had a range.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "level": {
+          "description": "The ranges' stated chance, weighted the same way, for hit_share to be read against. null when no forecast had a range.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "revisions": {
+          "description": "How many published forecasts the path holds.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "last": {
+          "description": "The last forecast published before the close: the one players saw last.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "issued_at",
+            "forecast",
+            "error_pct",
+            "hit"
+          ],
+          "properties": {
+            "issued_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "forecast": {
+              "description": "In 0.1B.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "band": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lo",
+                "hi",
+                "level"
+              ],
+              "properties": {
+                "lo": {
+                  "type": "number"
+                },
+                "hi": {
+                  "type": "number"
+                },
+                "level": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "exclusiveMaximum": 1
+                }
+              }
+            },
+            "error_pct": {
+              "description": "Signed: 100 x ln(forecast / final).",
+              "type": "number"
+            },
+            "hit": {
+              "description": "Whether the final line fell inside its range; null without a range.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "hit": {
+                "type": "boolean"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "band"
+            ]
+          }
+        }
+      }
     }
   }
 }
