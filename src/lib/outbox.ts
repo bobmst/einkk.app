@@ -116,10 +116,24 @@ export interface HistoryEntry {
   grading?: { error_pct: number; hit: boolean | null } | null;   // hit null: no band posted (contract 0.2.0)
   final?: { value: number; source: "manual_collection" | "survey" | "reports" | "survey_and_reports"; n?: number;
     estimate?: boolean };   // estimate: read off the curve, no report near 3% (contract 0.3.0)
+  // from History.path_from_season on: every forecast shown during the raid, graded (contract 0.4.0);
+  // null until graded, absent on earlier seasons
+  path?: PathGrading | null;
+}
+
+/** A season graded on its whole published path (contracts/history.schema.json 0.4.0). */
+export interface PathGrading {
+  error_pct: number;              // the mean miss over the raid, weighted by when players look; >= 0
+  hit_share: number | null;       // weighted the same way: how much of that time the range held the final line
+  level: number | null;           // the ranges' stated chance, weighted the same way
+  revisions: number;
+  last: { issued_at: string; forecast: number; band?: { lo: number; hi: number; level: number };
+    error_pct: number; hit: boolean | null };   // the last forecast before the close, signed miss
 }
 
 export interface History {
   issued_at: string;
+  path_from_season?: number;      // where the track record's measure changes (contract 0.4.0)
   entries: HistoryEntry[];
 }
 

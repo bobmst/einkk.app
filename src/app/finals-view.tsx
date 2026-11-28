@@ -20,6 +20,7 @@ import { ChartsYAxis } from "@mui/x-charts/ChartsYAxis";
 import { LinePlot } from "@mui/x-charts/LineChart";
 import { ScatterPlot } from "@mui/x-charts/ScatterChart";
 import { damage, duration, serverName, type Lang, type Text } from "@/lib/i18n";
+import { shown, signedPct } from "@/lib/grading";
 import { axisDamage } from "@/lib/numbers";
 import type { Cell, Finals, FinalsServer, HistoryEntry, Server } from "@/lib/outbox";
 import Measured from "./measured";
@@ -64,8 +65,11 @@ function Settled({ s, line, server, entry, lang, t }: {
   s: FinalsServer; line: { value: number; confirmed: boolean }; server: Server; entry?: HistoryEntry;
   lang: Lang; t: Text;
 }) {
-  const forecast = entry?.forecast;
-  const grading = line.confirmed ? entry?.grading : null;
+  // up to history.path_from_season the forecast of record; from it, the last forecast before
+  // the close, with the mean miss over the raid (src/lib/grading.ts)
+  const g = entry && line.confirmed ? shown(entry) : null;
+  const forecast = g?.forecast;
+  const grading = g?.graded ? { error_pct: g.error!, hit: g.hit } : null;
   return (
     <>
       <Typography sx={{ fontSize: { xs: "2.4rem", sm: "3rem" }, fontWeight: 700, lineHeight: 1.1 }}>
@@ -80,13 +84,16 @@ function Settled({ s, line, server, entry, lang, t }: {
       {forecast !== undefined && grading && (
         <Box sx={{ mt: 1.5 }}>
           <Typography variant="body2">
-            {t.finalsForecast(damage(lang, forecast),
-              entry?.band ? `${damage(lang, entry.band.lo)} – ${damage(lang, entry.band.hi)}` : "—")}
+            {(g!.wholePath ? t.finalsLast : t.finalsForecast)(damage(lang, forecast),
+              g!.band ? `${damage(lang, g!.band.lo)} – ${damage(lang, g!.band.hi)}` : "—")}
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 600,
             color: grading.hit === null ? "text.secondary" : grading.hit ? "success.main" : "error.main" }}>
-            {t.finalsError(`${grading.error_pct > 0 ? "+" : ""}${grading.error_pct.toFixed(2)}%`, grading.hit)}
+            {t.finalsError(signedPct(grading.error_pct), grading.hit)}
           </Typography>
+          {g!.average !== null && (
+            <Typography variant="body2">{t.finalsAverage(`${g!.average.toFixed(2)}%`)}</Typography>
+          )}
         </Box>
       )}
       {s.points && s.cells && <Curve points={s.points} cells={s.cells} line={line.value} lang={lang} t={t} />}

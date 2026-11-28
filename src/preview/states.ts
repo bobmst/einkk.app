@@ -129,17 +129,33 @@ const LINES: Record<Server, number> = { jp: 300, kr: 340, na: 250, sea: 220, tw:
 /** The settled lines in the finals document, so the track record agrees with the finals card. */
 const FINAL_LINES: Partial<Record<Server, number>> = { jp: 279, gb: 257, kr: 336 };
 
-/** A long track record: inside and outside the range, no range, an old range, an estimate. */
-function history(now: number, current: { graded?: boolean; estimate?: boolean } = {}): History & { schema_version: string } {
+/** A long track record: inside and outside the range, no range, an old range, an estimate.
+ *  `path`: the season is graded on its whole published path (contract 0.4.0), the seasons
+ *  before it on the forecast of record. */
+function history(now: number, current: { graded?: boolean; estimate?: boolean; path?: boolean } = {}): History & { schema_version: string } {
   const entries: HistoryEntry[] = [];
   const ranged = (lo: number, hi: number) => ({ lo, hi, level: 0.9, method: "conformal_walk_forward" });
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  /** The last forecast before the close, graded against `final` as the engine grades it:
+   *  100 x ln(forecast / final), hit when the band holds the final. JP's misses its band. */
+  const last = (s: Server, final: number) => {
+    const forecast = r2(final * (s === "jp" ? 1.04 : 1.004));
+    const band = s === "jp" ? { lo: r2(final * 1.01), hi: r2(final * 1.07), level: 0.9 }
+      : { lo: r2(final * 0.985), hi: r2(final * 1.03), level: 0.9 };
+    return { issued_at: iso(now - 50 * HOUR), forecast, band, error_pct: r2(100 * Math.log(forecast / final)),
+             hit: band.lo <= final && final <= band.hi };
+  };
   for (const s of ["gb", "jp", "kr", "na", "sea", "tw"] as Server[]) {
     const l = LINES[s];
+    const final = FINAL_LINES[s] ?? r2(l * 0.99);
     entries.push(
       { season: SEASON, server: s, forecast: l, band: ranged(l * 0.94, l * 1.06),
         grading: current.graded ? { error_pct: s === "jp" ? 7.5 : 1.2, hit: s !== "jp" } : null,
+        ...(current.path ? { path: current.graded ? {
+          error_pct: s === "jp" ? 4.6 : 2.3, hit_share: 0.8, level: 0.9, revisions: 240,
+          last: last(s, final) } : null } : {}),
         ...(current.graded || current.estimate
-          ? { final: { value: FINAL_LINES[s] ?? Math.round(l * 0.99 * 100) / 100, source: "reports" as const, n: 12,
+          ? { final: { value: final, source: "reports" as const, n: 12,
                        ...(current.estimate && s === "kr" ? { estimate: true } : {}) } } : {}) },
       { season: SEASON - 1, server: s, forecast: l * 0.95, band: ranged(l * 0.9, l),
         grading: { error_pct: -2.1, hit: true }, final: { value: l * 0.97, source: "reports", n: 20 } },
@@ -153,7 +169,8 @@ function history(now: number, current: { graded?: boolean; estimate?: boolean } 
         grading: { error_pct: 1.5, hit: true }, final: { value: l * 0.79, source: "survey", n: 6, estimate: true } },
     );
   }
-  return { schema_version: "0.3.0", issued_at: iso(now - 2 * HOUR), entries };
+  return { schema_version: "0.4.0", issued_at: iso(now - 2 * HOUR),
+           ...(current.path ? { path_from_season: SEASON } : {}), entries };
 }
 
 function finals(now: number, settled: boolean, settlesIn: number, servers: FinalsServer[]): Finals & { schema_version: string } {
@@ -357,6 +374,18 @@ export const STATES: PreviewState[] = [
       "tier", "damage", "estimated", ...TRACK_KEYS],
     build: (now) => ({
       health: HEALTH, history: history(now, { graded: true }),
+      now: latest(season(now, { state: "measuring", start: -168, end: -48, survey: true }),
+        predictions(now, { day: 5, known: 4, hoursToClose: 1, issuedAgoMin: 3000 }),
+        finals(now, true, -36, settledServers())),
+    }),
+  },
+  {
+    id: "settled-path", group: "After the close", title: "Settled, graded on the whole forecast path (from S44)",
+    server: "gb",
+    keys: ["reportFinal", "finalsTitle", "finalsFrom", "finalsLast", "finalsError", "finalsAverage", "finalsCurveTitle",
+      ...TRACK_KEYS, "pathAverage", "pathAverageOf", "pathNote"],
+    build: (now) => ({
+      health: HEALTH, history: history(now, { graded: true, path: true }),
       now: latest(season(now, { state: "measuring", start: -168, end: -48, survey: true }),
         predictions(now, { day: 5, known: 4, hoursToClose: 1, issuedAgoMin: 3000 }),
         finals(now, true, -36, settledServers())),

@@ -507,7 +507,7 @@ export default function Dashboard() {
                 <Box sx={{ gridArea: "hist" }}>
                   <Section key={`hist-${server}`} message={t.sectionFailed} reload={t.reload}>
                     <TrackRecord entries={data.history.entries} server={server} lang={lang} t={t}
-                      current={season.season} measuring={ended} />
+                      current={season.season} measuring={ended} stated={data.history.path_from_season} />
                   </Section>
                 </Box>
               )}

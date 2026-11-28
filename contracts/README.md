@@ -10,7 +10,7 @@ engine. This directory is the single source of truth for both sides.
 | `final-report.schema.json` | site (inbox, `final_reports`) | engine | 0.1.0 (draft) |
 | `check.schema.json` | site (inbox, `checks`) | engine | 0.1.0 (draft) |
 | `season.schema.json` | engine (outbox) | site | 0.4.0 (draft): optional `previous`, the season before while its final results are still taken (0.2.0); `starts_at`/`ends_at` may be null while the season is upcoming and its dates aren't known (0.3.0); optional `finals_close_at`, an early end to final results (0.4.0) |
-| `history.schema.json` | engine (outbox) | site | 0.3.0 (draft): the band is optional, `hit: null` without one (0.2.0); `final.estimate` and the `survey_and_reports` source (0.3.0) |
+| `history.schema.json` | engine (outbox) | site | 0.4.0 (draft): the band is optional, `hit: null` without one (0.2.0); `final.estimate` and the `survey_and_reports` source (0.3.0); optional `path` per entry, the season graded on every forecast shown during the raid, and `path_from_season` (0.4.0) |
 | `finals.schema.json` | engine (outbox, `finals/s<n>.json`) | site | 0.1.0 (draft) |
 | `frame.schema.json` | engine (rehearsal outbox only, `frames/<id>/frame.json`) | site (uat, previews) | 0.1.0 (draft) |
 
@@ -54,6 +54,14 @@ would: the maintainer closes collection once enough results are in.
   `reports` (final results sent to this site after the raid) or `survey_and_reports`. `n` counts
   distinct players and is required for those sources. `estimate: true` marks a line read off the
   server's curve because no observation sat near 3%; forecasts are not graded against it.
+- **from `path_from_season` on (0.4.0), the whole path**: `path` grades every forecast published
+  for the server during the raid against the measured final line. `error_pct` is the mean miss,
+  |100 x ln(forecast / final)|, each forecast weighted by the hours it stood and by when that
+  server's players visit; `hit_share` is the share of that time the range held the line, read
+  against the ranges' stated `level`; `last` is the last forecast before the close with its signed
+  miss and hit. `null` until graded, absent on seasons before `path_from_season`, which keep the
+  forecast of record alone. The engine computes the weights; neither they nor anything fitted is
+  published, only the grades. The forecast of record and its `grading` stay on every entry.
 
 `finals.schema.json` is what players' final results say about each server once a raid has closed
 (`finals/s<n>.json`). Until `settles_at`, a fixed time after the close, it carries only counts:

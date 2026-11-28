@@ -1,0 +1,83 @@
+{
+  "schema_version": "0.4.0",
+  "issued_at": "2026-12-20T04:20:00Z",
+  "path_from_season": 44,
+  "entries": [
+    {
+      "season": 44,
+      "server": "jp",
+      "model_version": "router-v2.3",
+      "forecast": 300.0,
+      "band": {
+        "lo": 290.0,
+        "hi": 310.0,
+        "level": 0.85,
+        "method": "conformal_walk_forward"
+      },
+      "grading": {
+        "error_pct": 0.5,
+        "hit": true
+      },
+      "path": {
+        "error_pct": -2.3,
+        "hit_share": 0.8,
+        "level": 0.86,
+        "revisions": 240,
+        "last": {
+          "issued_at": "2026-12-09T19:40:00Z",
+          "forecast": 303.0,
+          "band": {
+            "lo": 296.0,
+            "hi": 310.0,
+            "level": 0.85
+          },
+          "error_pct": 1.48,
+          "hit": true
+        }
+      },
+      "final": {
+        "value": 298.5,
+        "source": "reports",
+        "n": 41
+      }
+    },
+    {
+      "season": 44,
+      "server": "na",
+      "forecast": 310.0,
+      "band": {
+        "lo": 280.0,
+        "hi": 340.0,
+        "level": 0.85,
+        "method": "conformal_walk_forward"
+      },
+      "grading": null,
+      "path": null,
+      "final": {
+        "value": 305.0,
+        "source": "reports",
+        "n": 6,
+        "estimate": true
+      }
+    },
+    {
+      "season": 43,
+      "server": "jp",
+      "forecast": 270.0,
+      "band": {
+        "lo": 260.0,
+        "hi": 280.0,
+        "level": 0.85,
+        "method": "conformal_walk_forward"
+      },
+      "grading": {
+        "error_pct": 0.11,
+        "hit": true
+      },
+      "final": {
+        "value": 269.7,
+        "source": "manual_collection"
+      }
+    }
+  ]
+}
