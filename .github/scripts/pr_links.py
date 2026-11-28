@@ -13,7 +13,7 @@ Whether the ticket closes stays with the description: `Closes #n` when the PR fi
 
 Usage (stdlib and the `gh` CLI only; `GH_TOKEN` in CI, your own `gh` login locally):
     python .github/scripts/pr_links.py pr <number>      # one PR and its ticket
-    python .github/scripts/pr_links.py recent [hours]   # PRs updated in the last hours (48)
+    python .github/scripts/pr_links.py recent [hours]   # PRs updated in the last hours (336)
     python .github/scripts/pr_links.py all              # every ticket (the backfill)
 """
 from __future__ import annotations
@@ -81,7 +81,9 @@ class GitHub:
         out = self._run(["--paginate", f"repos/{self.repo}/{path}", "--jq", ".[] | @json"])
         return [json.loads(line) for line in out.splitlines() if line.strip()]
 
-    def send(self, method: str, path: str, data: dict):
+    def send(self, method: str, path: str, data: dict | None):
+        if data is None:
+            return self._run(["-X", method, f"repos/{self.repo}/{path}"])
         return self._run(["-X", method, f"repos/{self.repo}/{path}", "--input", "-"], data)
 
 
@@ -114,14 +116,17 @@ class Linker:
         if not mine:
             return False
         body = render(mine)
-        old = next((c for c in self.gh.pages(f"issues/{n}/comments?per_page=100")
-                    if (c.get("body") or "").startswith(MARKER)), None)
-        if old is None:
+        lists = [c for c in self.gh.pages(f"issues/{n}/comments?per_page=100")
+                 if (c.get("body") or "").startswith(MARKER)]
+        # two runs at once can both find no list and both post one: keep the first, drop the rest
+        for extra in lists[1:]:
+            self.gh.send("DELETE", f"issues/comments/{extra['id']}", None)
+        if not lists:
             self.gh.send("POST", f"issues/{n}/comments", {"body": body})
-        elif old["body"] != body:
-            self.gh.send("PATCH", f"issues/comments/{old['id']}", {"body": body})
+        elif lists[0]["body"] != body:
+            self.gh.send("PATCH", f"issues/comments/{lists[0]['id']}", {"body": body})
         else:
-            return False
+            return len(lists) > 1
         return True
 
     def sync_pr(self, pr: dict, remind: bool = True) -> int | None:
@@ -137,7 +142,10 @@ class Linker:
                         "ticket) or `Part of #n` to the description.")})
             return None
         if not mentions(pr.get("body"), n):
-            self.gh.send("PATCH", f"pulls/{pr['number']}", {"body": f"Ticket: #{n}\n\n{pr.get('body') or ''}"})
+            # read the body again just before writing, so an edit made since the listing survives
+            body = self.gh.get(f"pulls/{pr['number']}").get("body") or ""
+            if not mentions(body, n):
+                self.gh.send("PATCH", f"pulls/{pr['number']}", {"body": f"Ticket: #{n}\n\n{body}"})
         return n
 
 
@@ -157,7 +165,7 @@ def main(argv: list[str]) -> int:
     elif cmd in ("recent", "all"):
         since = None
         if cmd == "recent":
-            hours = float(argv[2]) if len(argv) > 2 else 48.0
+            hours = float(argv[2]) if len(argv) > 2 else 336.0
             since = datetime.now(timezone.utc) - timedelta(hours=hours)
         tickets = set()
         for pr in link.prs():

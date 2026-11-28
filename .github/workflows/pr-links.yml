@@ -7,7 +7,7 @@ name: PR links
 
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize, closed]
+    types: [opened, edited, reopened, synchronize, closed, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
