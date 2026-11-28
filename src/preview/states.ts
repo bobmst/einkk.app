@@ -135,18 +135,27 @@ const FINAL_LINES: Partial<Record<Server, number>> = { jp: 279, gb: 257, kr: 336
 function history(now: number, current: { graded?: boolean; estimate?: boolean; path?: boolean } = {}): History & { schema_version: string } {
   const entries: HistoryEntry[] = [];
   const ranged = (lo: number, hi: number) => ({ lo, hi, level: 0.9, method: "conformal_walk_forward" });
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  /** The last forecast before the close, graded against `final` as the engine grades it:
+   *  100 x ln(forecast / final), hit when the band holds the final. JP's misses its band. */
+  const last = (s: Server, final: number) => {
+    const forecast = r2(final * (s === "jp" ? 1.04 : 1.004));
+    const band = s === "jp" ? { lo: r2(final * 1.01), hi: r2(final * 1.07), level: 0.9 }
+      : { lo: r2(final * 0.985), hi: r2(final * 1.03), level: 0.9 };
+    return { issued_at: iso(now - 50 * HOUR), forecast, band, error_pct: r2(100 * Math.log(forecast / final)),
+             hit: band.lo <= final && final <= band.hi };
+  };
   for (const s of ["gb", "jp", "kr", "na", "sea", "tw"] as Server[]) {
     const l = LINES[s];
+    const final = FINAL_LINES[s] ?? r2(l * 0.99);
     entries.push(
       { season: SEASON, server: s, forecast: l, band: ranged(l * 0.94, l * 1.06),
         grading: current.graded ? { error_pct: s === "jp" ? 7.5 : 1.2, hit: s !== "jp" } : null,
         ...(current.path ? { path: current.graded ? {
           error_pct: s === "jp" ? 4.6 : 2.3, hit_share: 0.8, level: 0.9, revisions: 240,
-          last: { issued_at: iso(now - 50 * HOUR), forecast: Math.round(l * 1.012 * 100) / 100,
-                  band: { lo: Math.round(l * 0.99 * 100) / 100, hi: Math.round(l * 1.04 * 100) / 100, level: 0.9 },
-                  error_pct: s === "jp" ? 1.6 : 0.4, hit: true } } : null } : {}),
+          last: last(s, final) } : null } : {}),
         ...(current.graded || current.estimate
-          ? { final: { value: FINAL_LINES[s] ?? Math.round(l * 0.99 * 100) / 100, source: "reports" as const, n: 12,
+          ? { final: { value: final, source: "reports" as const, n: 12,
                        ...(current.estimate && s === "kr" ? { estimate: true } : {}) } } : {}) },
       { season: SEASON - 1, server: s, forecast: l * 0.95, band: ranged(l * 0.9, l),
         grading: { error_pct: -2.1, hit: true }, final: { value: l * 0.97, source: "reports", n: 20 } },

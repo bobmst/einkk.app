@@ -56,3 +56,17 @@ describe.each(STATES.map((s) => [s.id, s] as const))("%s", (id, state) => {
     }
   });
 });
+
+// #130's review: the whole-path fixture grades its last forecast against its own final line
+it("settled-path's last forecasts agree with their final lines", () => {
+  const state = STATES.find((s) => s.id === "settled-path")!;
+  const entries = state.build(NOW).history!.entries.filter((e) => e.path);
+  expect(entries.length).toBeGreaterThan(0);
+  for (const e of entries) {
+    const last = e.path!.last;
+    const final = e.final!.value;
+    expect(last.error_pct).toBeCloseTo(100 * Math.log(last.forecast / final), 1);
+    expect(last.hit).toBe(last.band!.lo <= final && final <= last.band!.hi);
+  }
+  expect(entries.some((e) => e.path!.last.hit === false)).toBe(true);   // JP's miss
+});
