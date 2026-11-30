@@ -52,7 +52,7 @@ declare global {
 // and the promise, and the next review page tries afresh.
 let turnstileLoad: Promise<Turnstile> | null = null;
 
-function loadTurnstile(): Promise<Turnstile> {
+export function loadTurnstile(): Promise<Turnstile> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   turnstileLoad ??= new Promise<Turnstile>((resolve, reject) => {
     document.querySelectorAll(`script[src="${TURNSTILE_SRC}"]`).forEach((s) => s.remove());

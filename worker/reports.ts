@@ -89,7 +89,8 @@ export async function handleReport(request: Request, env: WorkerEnv, now = new D
  * The checks every intake makes before reading a body: POST, same origin, JSON,
  * size, an object, and no field beyond the allowed ones. A Response is the refusal.
  */
-export async function readFields(request: Request, allowed: Set<string>): Promise<Record<string, unknown> | Response> {
+export async function readFields(request: Request, allowed: Set<string>,
+  maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown> | Response> {
   if (request.method !== "POST") return error(405, "method_not_allowed");
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) return error(403, "cross_origin");
@@ -98,9 +99,9 @@ export async function readFields(request: Request, allowed: Set<string>): Promis
   }
   // a declared size over the limit is refused before the body is read; the check after
   // reading covers a missing or wrong header
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY_BYTES) return error(413, "too_large");
+  if (Number(request.headers.get("Content-Length") ?? 0) > maxBytes) return error(413, "too_large");
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return error(413, "too_large");
+  if (new TextEncoder().encode(text).length > maxBytes) return error(413, "too_large");
 
   let body: unknown;
   try {
