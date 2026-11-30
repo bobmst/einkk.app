@@ -28,7 +28,7 @@ export const MAX_AGE_SECONDS = 30;
 // every 15-30 minutes in a raid, the page checks every 30, src/lib/refresh.ts).
 export const STALE_SECONDS = 600;
 
-type CacheState = "hit" | "stale" | "miss";
+export type CacheState = "hit" | "stale" | "miss";
 
 /** A published document, or a cached "not published", with what conditional requests are judged by. */
 interface Doc {
@@ -36,8 +36,9 @@ interface Doc {
   etag: string;
   uploaded: number;           // ms
   cache: CacheState;
+  fetched: number;            // when this colo read it from R2, ms
 }
-type Read = Doc | { missing: true; cache: CacheState };
+export type Read = Doc | { missing: true; cache: CacheState; fetched: number };
 
 // The cache entry's own headers: never sent to a client.
 const UPLOADED = "X-Outbox-Uploaded";
@@ -45,7 +46,7 @@ const FETCHED = "X-Outbox-Fetched";         // when this colo read it from R2, m
 const MISSING = "X-Outbox-Missing";
 
 /** The edge cache, where the runtime has one (not on workers.dev, previews or in tests). */
-function edgeCache(): Cache | null {
+export function edgeCache(): Cache | null {
   return typeof caches === "undefined" ? null : (caches as unknown as { default: Cache }).default;
 }
 
@@ -59,10 +60,12 @@ export async function readOutbox(env: WorkerEnv, ctx: ExecutionContext | undefin
   const cacheKey = `${origin}/api/outbox/${key}`;
   const cached = cache ? await cache.match(cacheKey) : undefined;
   if (cache && cached) {
-    if (cached.headers.has(MISSING)) return { missing: true, cache: "hit" };
-    const fresh = Date.now() - Number(cached.headers.get(FETCHED)) < MAX_AGE_SECONDS * 1000;
+    // an entry stored before missing ones carried FETCHED reads as fetched at 0: as old as can be
+    const fetched = Number(cached.headers.get(FETCHED));
+    if (cached.headers.has(MISSING)) return { missing: true, cache: "hit", fetched };
+    const fresh = Date.now() - fetched < MAX_AGE_SECONDS * 1000;
     const doc: Doc = { body: await cached.text(), etag: cached.headers.get("ETag") ?? "",
-      uploaded: Number(cached.headers.get(UPLOADED)), cache: fresh ? "hit" : "stale" };
+      uploaded: Number(cached.headers.get(UPLOADED)), cache: fresh ? "hit" : "stale", fetched };
     if (!fresh && !refreshing.has(cacheKey)) {
       refreshing.add(cacheKey);
       // a failed refresh leaves the copy as it is: the next request past MAX_AGE tries again
@@ -81,18 +84,31 @@ export async function readOutbox(env: WorkerEnv, ctx: ExecutionContext | undefin
   return read;
 }
 
+/**
+ * One outbox document read from R2 now, whatever this colo's cache holds, and kept
+ * there as readOutbox keeps it: for a refresh that is already off the response's path
+ * (now.ts), where a stale copy would only be re-served.
+ */
+export async function readFresh(env: WorkerEnv, origin: string, key: string): Promise<Read> {
+  const read = await fromR2(env, key);
+  const cache = edgeCache();
+  if (cache) await store(cache, `${origin}/api/outbox/${key}`, read);
+  return read;
+}
+
 async function fromR2(env: WorkerEnv, key: string): Promise<Read> {
+  const fetched = Date.now();
   const object = await env.OUTBOX.get(key);
   return object
-    ? { body: await object.text(), etag: object.httpEtag, uploaded: object.uploaded.getTime(), cache: "miss" }
-    : { missing: true, cache: "miss" };
+    ? { body: await object.text(), etag: object.httpEtag, uploaded: object.uploaded.getTime(), cache: "miss", fetched }
+    : { missing: true, cache: "miss", fetched };
 }
 
 function store(cache: Cache, cacheKey: string, read: Read): Promise<void> {
   const headers: Record<string, string> = "missing" in read
-    ? { "Cache-Control": `public, max-age=${MAX_AGE_SECONDS}`, [MISSING]: "1" }
+    ? { "Cache-Control": `public, max-age=${MAX_AGE_SECONDS}`, [MISSING]: "1", [FETCHED]: String(read.fetched) }
     : { "Cache-Control": `public, max-age=${STALE_SECONDS}`, ETag: read.etag, [UPLOADED]: String(read.uploaded),
-        [FETCHED]: String(Date.now()) };
+        [FETCHED]: String(read.fetched) };
   return cache.put(cacheKey, new Response("missing" in read ? "" : read.body, { headers }));
 }
 

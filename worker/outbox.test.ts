@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerEnv } from "./env";
 import { handleLatest, handleOutbox, MAX_AGE_SECONDS, STALE_SECONDS } from "./outbox";
+import { TURN_DELAY_MS } from "../src/lib/refresh";
 
 const ETAG = '"abc123"';
 const SEASON = JSON.stringify({ schema_version: "0.1.0", season: 42 });
@@ -119,6 +120,15 @@ describe("GET /api/latest/<server>.json", () => {
 
   it("is read-only", async () => {
     expect((await latest("jp", env, { method: "POST", body: "{}" })).status).toBe(405);
+  });
+});
+
+describe("the stale window", () => {
+  // The page looks again TURN_DELAY_MS after a turn of the season (src/lib/refresh.ts). A colo may
+  // serve its copy up to STALE_SECONDS old, so a longer window can hand that check the season from
+  // before the turn (#136: lengthening it for speed was rejected).
+  it("stays shorter than the page's wait after a turn", () => {
+    expect(STALE_SECONDS * 1000).toBeLessThan(TURN_DELAY_MS);
   });
 });
 
