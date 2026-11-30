@@ -14,6 +14,7 @@ import Container from "@mui/material/Container";
 import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
 import Select from "@mui/material/Select";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
@@ -91,6 +92,11 @@ async function load(server: Server, known: Health | null, view: View): Promise<D
 }
 
 const REAL_VIEW: View = { frame: null, at: null };
+
+/** The loading block's least height: the screen's, so nothing under it is in view (#137). */
+export const LOADING_MIN_HEIGHT = "100vh";
+/** MUI's Tabs height (MuiTabs minHeight), kept free in the header while loading (#137). */
+export const TABS_HEIGHT = 48;
 
 /**
  * The view the link asks for, once the site's mode is known; a frame also freezes the clock.
@@ -400,17 +406,24 @@ export default function Dashboard() {
           </Select>
           <ThemeToggle label={t.theme} />
         </Toolbar>
-        {season && (
+        {season ? (
           <Container maxWidth={false} disableGutters sx={{ maxWidth: pageWidth }}>
             <Tabs value={server} onChange={(_, s) => serverStore.set(s)} aria-label={t.yourServer}
                   variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
               {SERVER_ORDER.map((s) => <Tab key={s} value={s} label={serverName(lang, s)} />)}
             </Tabs>
           </Container>
+        ) : !data && (
+          // Their room until the first data (#137): tabs arriving with the data pushed the whole
+          // page down. Not the tabs themselves: on a wide screen they move sideways with the
+          // page's width, which only the data decides.
+          <Box data-testid="tabs-room" sx={{ height: TABS_HEIGHT }} />
         )}
       </AppBar>
 
-      <Container maxWidth={false} sx={{ py: 3, maxWidth: pageWidth }}>
+      {/* A new box once the data is in (#137): on a wide screen the raid's two columns widen the
+          page, and the loading block's box would slide sideways instead of being replaced */}
+      <Container key={data ? "page" : "loading"} maxWidth={false} sx={{ py: 3, maxWidth: pageWidth }}>
         <Stack spacing={2.5}>
           {data?.health?.mode === "rehearsal" && <Alert severity="warning">{t.rehearsal}</Alert>}
           {data?.outdated && (
@@ -422,21 +435,17 @@ export default function Dashboard() {
             <Alert severity="info">{t.frozen(new Date(frozenAt() as number).toLocaleString(HTML_LANG[lang]),
               view.frame)}</Alert>
           )}
-          {failed && !data && <Alert severity="error">{t.loadFailed}</Alert>}
-          {failed && data && shownAt !== null && frozenAt() === null && (
-            <Alert severity="warning">{t.staleData(duration(lang, now - shownAt))}</Alert>
-          )}
-          {stale && !failed && shownAt !== null && frozenAt() === null && (
-            <Stack direction="row" spacing={1} role="status" sx={{ alignItems: "center", color: "text.secondary" }}>
-              <CircularProgress size={14} color="inherit" />
-              <Typography variant="body2">{t.updating(duration(lang, now - shownAt))}</Typography>
-            </Stack>
-          )}
-          {!data && !failed && (
-            <Stack spacing={2}>
-              <Skeleton variant="rounded" height={240} />
-              <Skeleton variant="rounded" height={160} />
-            </Stack>
+          {/* Until the first data, a block at least as tall as the screen (#137): the links under
+              it start below the fold, so the data replacing it moves nothing a player can see */}
+          {!data && (
+            <Box data-testid="loading" sx={{ minHeight: LOADING_MIN_HEIGHT }}>
+              {failed ? <Alert severity="error">{t.loadFailed}</Alert> : (
+                <Stack spacing={2}>
+                  <Skeleton variant="rounded" height={240} />
+                  <Skeleton variant="rounded" height={160} />
+                </Stack>
+              )}
+            </Box>
           )}
           {data && !season && <Typography variant="mutedLarge">{t.nothing}</Typography>}
 
@@ -536,6 +545,29 @@ export default function Dashboard() {
           </Typography>
         </Stack>
       </Container>
+
+      {/* The last visit's data on show: "updating", or that the server can't be reached. Over the
+          page, not in it (#137): a line above the cards that went away with the live data moved
+          every card up. */}
+      {data && shownAt !== null && frozenAt() === null && (failed || stale) && (
+        <Box data-testid="visit-status" sx={{
+          position: "fixed", left: 16, right: 16, bottom: 16, zIndex: "snackbar",
+          display: "flex", justifyContent: "center", pointerEvents: "none",
+        }}>
+          {failed ? (
+            <Alert severity="warning" elevation={6} sx={{ pointerEvents: "auto", maxWidth: 600 }}>
+              {t.staleData(duration(lang, now - shownAt))}
+            </Alert>
+          ) : (
+            <Paper elevation={6} sx={{ pointerEvents: "auto", maxWidth: 600, px: 2, py: 1 }}>
+              <Stack direction="row" spacing={1} role="status" sx={{ alignItems: "center", color: "text.secondary" }}>
+                <CircularProgress size={14} color="inherit" sx={{ flexShrink: 0 }} />
+                <Typography variant="body2">{t.updating(duration(lang, now - shownAt))}</Typography>
+              </Stack>
+            </Paper>
+          )}
+        </Box>
+      )}
     </>
   );
 }
