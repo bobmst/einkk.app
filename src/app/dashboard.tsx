@@ -42,6 +42,7 @@ import { chooseMode } from "@/lib/theme-storage";
 import { screenVersions, tooNew } from "@/lib/versions";
 import Section from "./section";
 import { RETRY_MS, nextDue, plan, type Kind, type Known } from "@/lib/refresh";
+import FeedbackForm from "./feedback-form";
 import FinalsView from "./finals-view";
 import ReportForm from "./report-form";
 import SeasonCard from "./season-card";
@@ -50,7 +51,6 @@ import TrackRecord from "./track-record";
 
 // Every /api request runs the Worker, and the free plan allows 100k a day: when
 // each document is checked again is src/lib/refresh.ts's (#86).
-const ISSUES = "https://github.com/bobmst/einkk.app/issues/new/choose";
 const HTML_LANG: Record<Lang, string> = { en: "en", ja: "ja", ko: "ko", zhs: "zh-Hans", zht: "zh-Hant", es: "es" };
 
 interface Data {
@@ -168,6 +168,7 @@ export default function Dashboard() {
   // before it renders, so neither builds on a copy the other has moved past
   const held = useRef<Data | null>(null);
   const [switchFailed, setSwitchFailed] = useState<string | null>(null);   // that forecast's key
+  const [feedbackOpen, setFeedbackOpen] = useState(false);                // the footer's dialog (#133)
   useEffect(() => {
     followed.current = server;
   }, [server]);
@@ -536,7 +537,9 @@ export default function Dashboard() {
             <Link href="https://soloraidhistory.vercel.app/" target="_blank" rel="noopener" variant="note" sx={{ color: "text.secondary" }}>
               {t.krFinalsLink}
             </Link>
-            <Link href={ISSUES} target="_blank" rel="noopener" variant="note" sx={{ color: "text.secondary" }}>
+            {/* the in-site feedback dialog (#133); GitHub is a small link inside it */}
+            <Link component="button" type="button" onClick={() => setFeedbackOpen(true)} variant="note"
+                  sx={{ color: "text.secondary", verticalAlign: "baseline" }}>
               {t.feedback}
             </Link>
           </Stack>
@@ -545,6 +548,10 @@ export default function Dashboard() {
           </Typography>
         </Stack>
       </Container>
+
+      <FeedbackForm open={feedbackOpen} onClose={() => setFeedbackOpen(false)} health={data?.health ?? null} t={t}
+                    details={{ season: season?.season ?? null, server, lang, revision: prediction?.revision ?? null,
+                      state: season?.state ?? null }} />
 
       {/* The last visit's data on show: "updating", or that the server can't be reached. Over the
           page, not in it (#137): a line above the cards that went away with the live data moved
