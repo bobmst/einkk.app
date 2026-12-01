@@ -25,7 +25,8 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
-  // Workers Logs: free plan 200k events/day, 3-day retention.
+  // Workers Logs: Observability Free from 2026-12-01, 0.5 GB ingested a day
+  // (ingestion pauses until the daily reset), 7-day retention.
   "observability": { "enabled": true },
   "vars": {
     // Public by design: it is embedded in the page that shows the widget.
