@@ -29,5 +29,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   logic change, four for a risky one (secrets, the data path or contracts, several modules). It
   validates each finding and posts only confirmed issues on the PR. Report what it posted. Fix the findings
   only when asked.
+- **Every new season needs its boss art.** Once enikk.app shows the boss, run `npm run boss-image -- <season>`,
+  commit `public/bosses/s<season>.webp` and release it before the raid opens. Without the file the season card
+  shows no image, and nothing reports it.
 - Issues use the templates in `.github/ISSUE_TEMPLATE/`. The triage labels are `needs-triage`, `needs-info`,
   `ready-for-agent`, `ready-for-human` and `wontfix`.
