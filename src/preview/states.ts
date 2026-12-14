@@ -117,7 +117,7 @@ function prediction(now: number, server: Server, o: PredictionOpts, seasonNo = S
       percentile, value: Math.round(line * SHAPE[i] * 100) / 100, ...(percentile === 0.5 ? { extrapolated: true } : {}),
     })),
     // preview numbers only: the score at #50 / #100 / #200 (contract 0.10.0), #200 without a range
-    rank_cells: ([[50, 1.6], [100, 1.52], [200, 1.43]] as const).map(([rank, x]) => ({
+    rank_cells: ([[50, 1.5], [100, 1.44], [200, 1.37]] as const).map(([rank, x]) => ({
       rank, value: Math.round(line * x * 100) / 100,
       ...(rank < 200 ? { lo: Math.round(line * x * 97) / 100, hi: Math.round(line * x * 103) / 100, level: 0.8 } : {}),
     })),
