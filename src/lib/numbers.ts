@@ -1,7 +1,7 @@
 // Number helpers shared by the forecast view and the report form.
 import type { ChangeEvent } from "react";
 import type { Lang } from "./i18n";
-import type { Cell } from "./outbox";
+import type { Cell, RankCell } from "./outbox";
 
 /** Digits only, then grouped by thousands: "27635537449" -> "27,635,537,449". */
 export function groupDigits(input: string): string {
@@ -80,6 +80,26 @@ export function placement(cells: Cell[], value: number): Placement | null {
     }
   }
   return null;
+}
+
+export type RankPlacement =
+  | { kind: "above"; rank: number }
+  | { kind: "between"; above: number; below: number }
+  | { kind: "below"; rank: number };
+
+/**
+ * Where a damage (0.1B) sits among the in-game rank forecasts (#50, #100, ...): at or
+ * above the best one, between two, or below the last. Ranks are their own axis, so this
+ * never says which rank the damage is, only which forecasts it clears.
+ */
+export function rankPlacement(cells: RankCell[], value: number): RankPlacement | null {
+  const sorted = [...cells].sort((a, b) => a.rank - b.rank);
+  if (sorted.length === 0) return null;
+  if (value >= sorted[0].value) return { kind: "above", rank: sorted[0].rank };
+  for (let i = 1; i < sorted.length; i++) {
+    if (value >= sorted[i].value) return { kind: "between", above: sorted[i - 1].rank, below: sorted[i].rank };
+  }
+  return { kind: "below", rank: sorted[sorted.length - 1].rank };
 }
 
 /** The curve's value at a rank percentile, interpolated in log(percentile); the nearest cell beyond them. */

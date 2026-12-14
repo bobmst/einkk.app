@@ -5,7 +5,7 @@
 // scored the signed curve worse on every route (bobmst/einkk.app#50). The range
 // the slice marks is not read off this curve: it is the engine's band, the same
 // one the tier table shows (#92), so the page never shows two ranges for one line.
-import type { Cell, Prediction } from "./outbox";
+import type { Cell, Prediction, RankCell } from "./outbox";
 
 export type Band = { level: number; lo: number; hi: number };
 
@@ -121,6 +121,15 @@ function normalQuantile(q: number): number {               // bisection on the c
     if (0.5 * (1 + erf(mid / SQRT2)) < q) lo = mid; else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+/** Chance `score` clears a rank forecast (that rank's final score ends at or below it), read
+ *  off the cell's own range as a normal spread in log terms; null for a cell without one. */
+export function rankChance(cell: RankCell, score: number): number | null {
+  if (cell.lo === undefined || cell.hi === undefined || cell.level === undefined) return null;
+  if (!(cell.lo > 0 && cell.hi > cell.lo && cell.value > 0)) return null;
+  const sd = Math.log(cell.hi / cell.lo) / 2 / normalQuantile(0.5 + cell.level / 2);
+  return 0.5 * (1 + erf(Math.log(score / cell.value) / (sd * SQRT2)));
 }
 
 /** "about 70%" style: a whole percent, held within 1-99 so it never claims certainty. */

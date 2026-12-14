@@ -22,11 +22,11 @@ import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { useDrawingArea, useXScale, useYScale } from "@mui/x-charts/hooks";
 import { LineChart, lineClasses } from "@mui/x-charts/LineChart";
 import { damage, duration, serverName, type Lang, type Text } from "@/lib/i18n";
-import { axisDamage, placement, regroupField, scoreToTenthB } from "@/lib/numbers";
-import type { Prediction, RankCell } from "@/lib/outbox";
+import { axisDamage, placement, rankPlacement, regroupField, scoreToTenthB } from "@/lib/numbers";
+import type { Cell, Prediction, RankCell } from "@/lib/outbox";
 import Measured from "./measured";
 import Slice from "./slice";
-import { bandsOf, chanceCell, chances, ratios, tierFor, type Band } from "@/lib/slice";
+import { bandsOf, chanceCell, chances, rankChance, ratios, tierFor, type Band } from "@/lib/slice";
 import { plausible, recordCheck, reportPrefill, SETTLE_MS } from "@/lib/check-record";
 
 const pctLabel = (level: number) => `${Math.round(level * 1000) / 10}%`;
@@ -114,42 +114,6 @@ function YouMarker({ pct, value, label, color, onCurve }: {
   );
 }
 
-/** The predicted final score at in-game ranks (contract 0.10.0). Its own table, apart from
- *  the tiers: a rank is never placed on the percentile curve. */
-export function RankScores({ cells, lang, t }: { cells: RankCell[]; lang: Lang; t: Text }) {
-  const rows = [...cells].sort((a, b) => a.rank - b.rank);
-  const levels = [...new Set(rows.flatMap((c) => (c.level === undefined ? [] : [c.level])))];
-  const ranged = levels.length > 0;
-  return (
-    <Box sx={{ mt: 3 }}>
-      <Typography variant="subtitle2">{t.rankTitle}</Typography>
-      <Table size="small" sx={{ mt: 1 }}>
-        <TableHead>
-          <TableRow>
-            <TableCell>{t.rankCol}</TableCell>
-            <TableCell align="right">{t.damage}</TableCell>
-            {ranged && <TableCell align="right">{rangeLabel(t, levels.length === 1 ? levels[0] : null)}</TableCell>}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((c) => (
-            <TableRow key={c.rank}>
-              <TableCell>#{c.rank}</TableCell>
-              <TableCell align="right">{damage(lang, c.value)}</TableCell>
-              {ranged && (
-                <TableCell align="right" sx={{ color: "text.secondary" }}>
-                  {c.lo !== undefined && c.hi !== undefined ? `${damage(lang, c.lo)} – ${damage(lang, c.hi)}` : "–"}
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <Typography variant="note">{t.rankNote}</Typography>
-    </Box>
-  );
-}
-
 // `live`: the raid is live on a running clock, so a checked damage is recorded (#100) and the
 // checker offers to report the player's rank
 export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang: Lang; t: Text; live?: boolean }) {
@@ -182,6 +146,18 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
   // the slice opens on the tier still in question, until a tier is picked for that same score
   const tier = picked && picked.score === value ? picked.tier : tierFor(cells, value, xs);
   const pctText = (x: number) => (x >= 1 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, "");
+  // the in-game rank forecasts (contract 0.10.0) join the tier table, by damage: their own axis,
+  // their own ranges, never placed on the curve or the slice
+  const ranks = [...(p.rank_cells ?? [])].sort((a, b) => a.rank - b.rank);
+  const rankAt = value && ranks.length ? rankPlacement(ranks, value) : null;
+  type Row = { tier: Cell; k: number } | { rank: RankCell };
+  const rows: Row[] = [];
+  let next = 0;
+  cells.forEach((c, k) => {
+    while (next < ranks.length && ranks[next].value >= c.value) rows.push({ rank: ranks[next++] });
+    rows.push({ tier: c, k });
+  });
+  while (next < ranks.length) rows.push({ rank: ranks[next++] });
 
   // Tooltip rows, top to bottom: widest ↑ … narrowest ↑, the forecast, narrowest ↓ … widest ↓.
   const tips = [
@@ -267,6 +243,14 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
                     : t.calcBelow(pctText(where.percentile))} />
             </Box>
           )}
+          {rankAt && (
+            <Box>
+              <Chip color="warning" variant="outlined" label={
+                rankAt.kind === "above" ? t.rankAbove(rankAt.rank)
+                  : rankAt.kind === "between" ? t.rankBetween(rankAt.above, rankAt.below)
+                    : t.rankBelow(rankAt.rank)} />
+            </Box>
+          )}
           {/* the report form below, with this damage and server filled in (Turnstile and all) */}
           {where && live && (
             <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
@@ -292,7 +276,25 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
             </TableRow>
           </TableHead>
           <TableBody>
-            {cells.map((c, k) => (
+            {rows.map((row) => {
+              if ("rank" in row) {
+                const r = row.rank;
+                const chance = value ? rankChance(r, value) : null;
+                const ranged = r.lo !== undefined && r.hi !== undefined;
+                return (
+                  <TableRow key={`rank-${r.rank}`}>
+                    <TableCell>#{r.rank}</TableCell>
+                    <TableCell align="right">{damage(lang, r.value)}</TableCell>
+                    <TableCell align="right" sx={{ color: "text.secondary", whiteSpace: odds ? "nowrap" : undefined }}>
+                      {ranged ? `${damage(lang, r.lo!)} – ${damage(lang, r.hi!)}` : "–"}
+                      {ranged && r.level !== undefined && r.level !== widest.level ? ` (${pctLabel(r.level)})` : ""}
+                    </TableCell>
+                    {odds && <TableCell align="right">{chance === null ? "" : chanceCell(chance)}</TableCell>}
+                  </TableRow>
+                );
+              }
+              const { tier: c, k } = row;
+              return (
               <TableRow key={c.percentile} selected={c.percentile === tier} hover={!!odds}
                         onClick={odds ? () => setPicked({ tier: c.percentile, score: value }) : undefined}
                         sx={odds ? { cursor: "pointer" } : undefined}>
@@ -309,13 +311,14 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
                   </TableCell>
                 )}
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
         {cells.some((c) => c.extrapolated) && (
           <Typography variant="note">{t.estimated}</Typography>
         )}
-        {p.rank_cells && p.rank_cells.length > 0 && <RankScores cells={p.rank_cells} lang={lang} t={t} />}
+        {ranks.length > 0 && <Typography variant="note">{t.rankNote}</Typography>}
       </CardContent>
     </Card>
   );
