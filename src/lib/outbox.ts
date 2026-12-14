@@ -89,6 +89,15 @@ export interface Cell {
   extrapolated?: boolean;
 }
 
+/** The predicted final score at one in-game rank (contract 0.10.0): its own axis, never a percentile. */
+export interface RankCell {
+  rank: number;
+  value: number;
+  lo?: number;          // with hi and level: the cell's own range
+  hi?: number;
+  level?: number;
+}
+
 export interface Prediction {
   revision: number;
   issued_at: string;
@@ -101,6 +110,7 @@ export interface Prediction {
   prediction: number;
   band: Band;
   cells?: Cell[];
+  rank_cells?: RankCell[];                               // contract 0.10.0
   bands?: { level: number; lo: number; hi: number }[];   // narrowest first (contract 0.2.0)
   residuals?: { season: number; error_pct: number }[];   // the misses the bands come from (contract 0.3.0)
   inputs?: { anchors: { day: number; value: number }[] };   // likewise

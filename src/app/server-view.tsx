@@ -23,7 +23,7 @@ import { useDrawingArea, useXScale, useYScale } from "@mui/x-charts/hooks";
 import { LineChart, lineClasses } from "@mui/x-charts/LineChart";
 import { damage, duration, serverName, type Lang, type Text } from "@/lib/i18n";
 import { axisDamage, placement, regroupField, scoreToTenthB } from "@/lib/numbers";
-import type { Prediction } from "@/lib/outbox";
+import type { Prediction, RankCell } from "@/lib/outbox";
 import Measured from "./measured";
 import Slice from "./slice";
 import { bandsOf, chanceCell, chances, ratios, tierFor, type Band } from "@/lib/slice";
@@ -111,6 +111,42 @@ function YouMarker({ pct, value, label, color, onCurve }: {
       <circle cx={cx} cy={cy} r={5.5} fill={color} stroke="white" strokeWidth={1.5} />
       <text x={cx + 9} y={cy - 9} fill={color} fontSize={12} fontWeight={700}>{label}</text>
     </g>
+  );
+}
+
+/** The predicted final score at in-game ranks (contract 0.10.0). Its own table, apart from
+ *  the tiers: a rank is never placed on the percentile curve. */
+export function RankScores({ cells, lang, t }: { cells: RankCell[]; lang: Lang; t: Text }) {
+  const rows = [...cells].sort((a, b) => a.rank - b.rank);
+  const levels = [...new Set(rows.flatMap((c) => (c.level === undefined ? [] : [c.level])))];
+  const ranged = levels.length > 0;
+  return (
+    <Box sx={{ mt: 3 }}>
+      <Typography variant="subtitle2">{t.rankTitle}</Typography>
+      <Table size="small" sx={{ mt: 1 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>{t.rankCol}</TableCell>
+            <TableCell align="right">{t.damage}</TableCell>
+            {ranged && <TableCell align="right">{rangeLabel(t, levels.length === 1 ? levels[0] : null)}</TableCell>}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((c) => (
+            <TableRow key={c.rank}>
+              <TableCell>#{c.rank}</TableCell>
+              <TableCell align="right">{damage(lang, c.value)}</TableCell>
+              {ranged && (
+                <TableCell align="right" sx={{ color: "text.secondary" }}>
+                  {c.lo !== undefined && c.hi !== undefined ? `${damage(lang, c.lo)} – ${damage(lang, c.hi)}` : "–"}
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Typography variant="note">{t.rankNote}</Typography>
+    </Box>
   );
 }
 
@@ -279,6 +315,7 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
         {cells.some((c) => c.extrapolated) && (
           <Typography variant="note">{t.estimated}</Typography>
         )}
+        {p.rank_cells && p.rank_cells.length > 0 && <RankScores cells={p.rank_cells} lang={lang} t={t} />}
       </CardContent>
     </Card>
   );
