@@ -34,7 +34,7 @@ export const SERVERS = ["jp", "kr", "na", "sea", "tw", "gb"] as const;
 
 /** The prediction fields the page reads (src/lib/outbox.ts Prediction); the rest isn't sent here. */
 export const PAGE_FIELDS = ["schema_version", "revision", "issued_at", "season", "server", "state", "prediction",
-  "band", "cells", "bands", "residuals", "shadow_nowcast"] as const;   // schema_version: the page's guard (#90)
+  "band", "cells", "rank_cells", "bands", "residuals", "shadow_nowcast"] as const;   // schema_version: the page's guard (#90)
 
 /** How long a colo keeps its last now.json as a hint of the season to read (never served past STALE_SECONDS). */
 export const HINT_SECONDS = 7 * 24 * 3600;

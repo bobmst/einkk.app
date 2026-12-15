@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/bobmst/einkk.app/main/contracts/prediction.schema.json",
-  "title": "Solo Raid border prediction (draft 0.8.0)",
+  "title": "Solo Raid border prediction (draft 0.10.0)",
   "description": "One published update of the predicted end-of-raid border for one server. The private engine writes it to the outbox and this site reads it. Values are in 0.1B (1e8 damage). Owned by this repository; the engine pins a tagged version.",
   "type": "object",
   "additionalProperties": false,
@@ -23,7 +23,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "0.9.0"
+      "const": "0.10.0"
     },
     "run_id": {
       "type": "string",
@@ -213,6 +213,54 @@
           "extrapolated": {
             "type": "boolean"
           }
+        }
+      }
+    },
+    "rank_cells": {
+      "description": "Optional (0.10.0): the predicted final score at in-game ranks on the same server, e.g. #50, #100 and #200. A rank axis of its own, apart from cells: no rank is a percentile, and the page never converts one into the other. lo and hi are the cell's own range, at the level it states.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rank",
+          "value"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "lo": {
+            "type": "number"
+          },
+          "hi": {
+            "type": "number"
+          },
+          "level": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+          }
+        },
+        "dependentRequired": {
+          "lo": [
+            "hi",
+            "level"
+          ],
+          "hi": [
+            "lo",
+            "level"
+          ],
+          "level": [
+            "lo",
+            "hi"
+          ]
         }
       }
     },

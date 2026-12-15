@@ -1,7 +1,9 @@
 // Number helpers shared by the forecast view and the report form.
 import type { ChangeEvent } from "react";
 import type { Lang } from "./i18n";
+import type { TierId } from "./i18n";
 import type { Cell } from "./outbox";
+import type { Tier } from "./slice";
 
 /** Digits only, then grouped by thousands: "27635537449" -> "27,635,537,449". */
 export function groupDigits(input: string): string {
@@ -78,6 +80,44 @@ export function placement(cells: Cell[], value: number): Placement | null {
       const log = Math.log(a.percentile) + t * (Math.log(b.percentile) - Math.log(a.percentile));
       return { kind: "at", percentile: Math.exp(log) };
     }
+  }
+  return null;
+}
+
+export type TierPlacement =
+  | { kind: "above" | "below"; tier: TierId }
+  | { kind: "at"; percentile: number }
+  | { kind: "rank"; rank: number };
+
+/**
+ * Where a damage (0.1B) lands among every tier (tiersOf, best first): above the best or below the
+ * last; between two % tiers, the percentile in log terms (placement); between two ranks, the nearer
+ * of the two in log terms ("about #100"): the forecast can't place a damage closer than that (#274); between the last rank and the top % tier, the percentile read off the % curve
+ * carried past its top tier (its top two tiers, in log terms), since the ranks give no percentile.
+ */
+export function tierPlacement(tiers: Tier[], value: number): TierPlacement | null {
+  if (tiers.length < 2) return null;
+  if (value >= tiers[0].value) return { kind: "above", tier: tiers[0].id };
+  const last = tiers[tiers.length - 1];
+  if (value < last.value) return { kind: "below", tier: last.id };
+  for (let i = 0; i < tiers.length - 1; i++) {
+    const [a, b] = [tiers[i], tiers[i + 1]];
+    if (value > a.value || value < b.value) continue;
+    if ("pct" in a.id && "pct" in b.id) {
+      const at = placement([{ percentile: a.id.pct, value: a.value }, { percentile: b.id.pct, value: b.value }], value);
+      return at && at.kind === "at" ? at : null;
+    }
+    if ("rank" in a.id && "rank" in b.id) {
+      const f = a.value === b.value ? 0 : (a.value - value) / (a.value - b.value);
+      return { kind: "rank", rank: f < 0.5 ? a.id.rank : b.id.rank };
+    }
+    // a rank above, a % tier below: carry the % curve's top segment up to the damage
+    const c = tiers[i + 2];
+    if ("pct" in b.id && c && "pct" in c.id && c.value < b.value) {
+      const slope = (Math.log(c.id.pct) - Math.log(b.id.pct)) / (c.value - b.value);
+      return { kind: "at", percentile: Math.exp(Math.log(b.id.pct) + slope * (value - b.value)) };
+    }
+    return { kind: "above", tier: b.id };
   }
   return null;
 }

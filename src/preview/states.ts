@@ -98,7 +98,7 @@ function prediction(now: number, server: Server, o: PredictionOpts, seasonNo = S
   const issued = now - (o.issuedAgoMin ?? 12) * 60_000;
   // the whole contract document; the page's type names only the fields it reads
   const doc = {
-    schema_version: "0.9.0",
+    schema_version: "0.10.0",
     run_id: `s${seasonNo}-preview-${server}`,
     revision: 1,
     issued_at: iso(issued),
@@ -116,6 +116,12 @@ function prediction(now: number, server: Server, o: PredictionOpts, seasonNo = S
     cells: TIERS.map((percentile, i) => ({
       percentile, value: Math.round(line * SHAPE[i] * 100) / 100, ...(percentile === 0.5 ? { extrapolated: true } : {}),
     })),
+    // preview numbers only: the score at #50 / #100 / #200 (contract 0.10.0), above the 0.5% tier
+    rank_cells: ([[50, 1.3], [100, 1.19], [200, 1.12]] as const).map(([rank, x]) => {
+      const v = line * SHAPE[0] * x;
+      return { rank, value: Math.round(v * 100) / 100, lo: Math.round(v * 96) / 100, hi: Math.round(v * 104) / 100,
+               level: 0.9 };
+    }),
   };
   return doc as Prediction;
 }

@@ -22,11 +22,11 @@ import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { useDrawingArea, useXScale, useYScale } from "@mui/x-charts/hooks";
 import { LineChart, lineClasses } from "@mui/x-charts/LineChart";
 import { damage, duration, serverName, type Lang, type Text } from "@/lib/i18n";
-import { axisDamage, placement, regroupField, scoreToTenthB } from "@/lib/numbers";
+import { axisDamage, placement, regroupField, scoreToTenthB, tierPlacement } from "@/lib/numbers";
 import type { Prediction } from "@/lib/outbox";
 import Measured from "./measured";
 import Slice from "./slice";
-import { bandsOf, chanceCell, chances, ratios, tierFor, type Band } from "@/lib/slice";
+import { bandsOf, chanceCell, chances, tierFor, tierLabel, tiersOf, type Band } from "@/lib/slice";
 import { plausible, recordCheck, reportPrefill, SETTLE_MS } from "@/lib/check-record";
 
 const pctLabel = (level: number) => `${Math.round(level * 1000) / 10}%`;
@@ -122,7 +122,7 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
   const dark = useDark();
   const [mine, setMine] = useState("");
   const typed = useDeferredValue(mine);                       // the charts catch up; typing never waits
-  const [picked, setPicked] = useState<{ tier: number; score: number | null } | null>(null);
+  const [picked, setPicked] = useState<{ tier: string; score: number | null } | null>(null);
   const cells = [...(p.cells ?? [])].sort((a, b) => a.percentile - b.percentile);
   const value = scoreToTenthB(typed);
   // once the damage has stayed put for a moment, never per keystroke; fire and forget
@@ -140,11 +140,15 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
   const at = (b: Band, side: "lo" | "hi") => cells.map((c) => (c.value * b[side]) / p.prediction);
   const fmt = (v: number | null) => (v === null ? "" : damage(lang, v));
   const hidden = () => null;                                  // kept out of the tooltip
-  const where = value ? placement(cells, value) : null;
-  const xs = ratios(p);
-  const odds = value ? chances(xs, cells, value) : null;           // the chance it makes each tier
+  // every tier, best first: the in-game ranks above the % tiers (#50 / #100 / #200, contract 0.10.0)
+  // and the % tiers; the curve above stays on the % tiers, the only ones with a top-% position
+  const tiers = tiersOf(p, cells);
+  const where = value ? tierPlacement(tiers, value) : null;
+  const onCurve = value ? placement(cells, value) : null;          // the dot on the % curve
+  const odds = value ? chances(tiers, value) : null;               // the chance it makes each tier
   // the slice opens on the tier still in question, until a tier is picked for that same score
-  const tier = picked && picked.score === value ? picked.tier : tierFor(cells, value, xs);
+  const tier = picked && picked.score === value && tiers.some((x) => x.key === picked.tier) ? picked.tier
+    : tierFor(tiers, value);
   const pctText = (x: number) => (x >= 1 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, "");
 
   // Tooltip rows, top to bottom: widest ↑ … narrowest ↑, the forecast, narrowest ↓ … widest ↓.
@@ -201,9 +205,9 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
                 light scheme's colours. The divider all but vanishes on the dark card. */}
             <ChartsReferenceLine x={3} lineStyle={{ stroke: dark ? (theme.vars ?? theme).palette.text.secondary : (theme.vars ?? theme).palette.divider,
                                                     strokeOpacity: dark ? 0.6 : 1, shapeRendering: "crispEdges" }} />
-            {where && value && (
-              <YouMarker pct={where.percentile} value={value} label={t.you} color={theme.palette.warning.main}
-                         onCurve={where.kind === "at"} />
+            {onCurve && value && (
+              <YouMarker pct={onCurve.percentile} value={value} label={t.you} color={theme.palette.warning.main}
+                         onCurve={onCurve.kind === "at"} />
             )}
           </LineChart>
           )}</Measured>
@@ -227,8 +231,8 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
             <Box>
               <Chip color="warning" variant="outlined" label={
                 where.kind === "at" ? t.calcResult(pctText(where.percentile))
-                  : where.kind === "above" ? t.calcAbove(pctText(where.percentile))
-                    : t.calcBelow(pctText(where.percentile))} />
+                  : where.kind === "rank" ? t.calcRank(where.rank)
+                    : where.kind === "above" ? t.calcAbove(where.tier) : t.calcBelow(where.tier)} />
             </Box>
           )}
           {/* the report form below, with this damage and server filled in (Turnstile and all) */}
@@ -242,7 +246,7 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
           )}
         </Stack>
 
-        <Slice p={p} cells={cells} score={value} tier={tier} lang={lang} t={t}
+        <Slice p={p} tiers={tiers} score={value} tier={tier} lang={lang} t={t}
                onTier={(x) => setPicked({ tier: x, score: value })} />
 
         {/* a fourth column on a phone: narrower padding, so each range stays on one line */}
@@ -256,20 +260,21 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
             </TableRow>
           </TableHead>
           <TableBody>
-            {cells.map((c, k) => (
-              <TableRow key={c.percentile} selected={c.percentile === tier} hover={!!odds}
-                        onClick={odds ? () => setPicked({ tier: c.percentile, score: value }) : undefined}
+            {tiers.map((x) => (
+              <TableRow key={x.key} selected={x.key === tier} hover={!!odds}
+                        onClick={odds ? () => setPicked({ tier: x.key, score: value }) : undefined}
                         sx={odds ? { cursor: "pointer" } : undefined}>
-                <TableCell>{c.percentile}%</TableCell>
-                <TableCell align="right" sx={{ fontWeight: c.percentile === tier ? 700 : 400 }}>
-                  {c.extrapolated ? "~" : ""}{damage(lang, c.value)}
+                <TableCell>{tierLabel(x.id)}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: x.key === tier ? 700 : 400 }}>
+                  {x.extrapolated ? "~" : ""}{damage(lang, x.value)}
                 </TableCell>
                 <TableCell align="right" sx={{ color: "text.secondary", whiteSpace: odds ? "nowrap" : undefined }}>
-                  {damage(lang, at(widest, "lo")[k])} – {damage(lang, at(widest, "hi")[k])}
+                  {x.lo === x.hi ? "–" : `${damage(lang, x.lo)} – ${damage(lang, x.hi)}`}
+                  {x.lo !== x.hi && x.level !== widest.level ? ` (${pctLabel(x.level)})` : ""}
                 </TableCell>
                 {odds && (
-                  <TableCell align="right" sx={{ fontWeight: c.percentile === tier ? 700 : 400 }}>
-                    {chanceCell(odds.get(c.percentile) ?? 0)}
+                  <TableCell align="right" sx={{ fontWeight: x.key === tier ? 700 : 400 }}>
+                    {chanceCell(odds.get(x.key) ?? 0)}
                   </TableCell>
                 )}
               </TableRow>
