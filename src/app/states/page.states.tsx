@@ -18,7 +18,8 @@ import { LANGS, LANG_NAMES } from "@/lib/i18n";
 import { ORDER, THEMES, cellKey, readMarks, viewHref, type Mark } from "@/preview/review";
 import { STATES } from "@/preview/states";
 
-const ERRORS = ["invalid_report", "turnstile_failed", "rate_limited", "closed", "intake_not_configured", "other"];
+const ERRORS = ["invalid_report", "read_at_future", "turnstile_failed", "rate_limited", "closed", "intake_not_configured",
+  "other"];
 
 export default function StatesIndex() {
   const [marks, setMarks] = useState<Record<string, Mark>>({});

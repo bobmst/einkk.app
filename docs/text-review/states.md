@@ -54,9 +54,10 @@ reviewer's clicks:
   `readAtChange`, `readAt`, `readAtFuture` (a read time in the future), `next`; the review page:
   `reviewTitle`, `rank`, `digitsLow` / `digitsHigh` (a damage a digit off for its rank),
   `reviewNote`, `back`, `submit`, `sending`; then `sent` / `finalSent` and `another`.
-- **Errors after Submit**: `errors.*`. The preview's fake API answers every report with success;
-  add `&post=<code>` (`invalid_report`, `turnstile_failed`, `rate_limited`, `closed`,
-  `intake_not_configured`, `other`) to a preview link to see that error instead.
+- **Errors after Submit**: `errors.*`, and `readAtRefused` (the Worker refused the read time). The
+  preview's fake API answers every report with success; add `&post=<code>` (`invalid_report`,
+  `read_at_future`, `turnstile_failed`, `rate_limited`, `closed`, `intake_not_configured`,
+  `other`) to a preview link to see that error instead.
 - **Damage checker** (the distribution card): `calcTitle`, `calcPlaceholder`, `calcResult` /
   `calcAbove` / `calcBelow`, `you`, `sliceTitle`, `sliceLine`, `chance`, `tierChance`,
   `range` / `rangeUncertified`, `forecastLine` (the chart's tooltip), `bandsLegend`.

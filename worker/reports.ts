@@ -27,7 +27,8 @@ export const REPORTS_PER_HOUR = 10;
 // how far a read time may sit after the submission: client clocks run a little fast
 export const READ_AHEAD_MS = 5 * 60_000;
 
-// What a player may send. Everything else in the stored document is set here.
+// What a player may send. Everything else in the stored document is set here, and so is
+// read_at when the player sends none.
 const PLAYER_FIELDS = ["server", "season", "rank_pc", "rank_n", "damage", "read_at"] as const;
 const REQUEST_FIELDS = new Set<string>([...PLAYER_FIELDS, "turnstile_token"]);
 
@@ -46,6 +47,10 @@ export async function handleReport(request: Request, env: WorkerEnv, now = new D
   const doc: Record<string, unknown> = { schema_version: SCHEMA_VERSION, id: crypto.randomUUID() };
   for (const key of PLAYER_FIELDS) if (key in fields) doc[key] = fields[key];
   doc.submitted_at = utcSeconds(now);
+  // A player who keeps "now" on the form sends no read time, and it is this clock's (#150):
+  // a device clock running fast, or set by hand in the wrong zone, can't refuse the report
+  // or skew its time. A time the player picked is checked below.
+  if (!("read_at" in fields)) doc.read_at = doc.submitted_at;
   // stored only if the check below passes
   doc.client = { turnstile: true, rate_key: rateKey, season_key: seasonKey };
 
