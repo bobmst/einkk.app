@@ -26,8 +26,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Every new pull request gets a review.** Right after opening a PR, run the `pr-review` skill on it
   with `--comment` (`.claude/skills/pr-review/SKILL.md`). It sizes the review to the change: no
   subagent for a change with no logic (docs, comments, config, tests only), which the main session
-  reviews itself; one reviewer for a contained logic change; four for a risky one (secrets, the
-  data path or contracts, several modules). New commits on a reviewed PR get one reviewer on the
+  reviews itself; one reviewer for a contained logic change; two for a risky one (secrets, the
+  data path or contracts, several modules: a compliance and a logic reviewer). New commits on a reviewed PR get one reviewer on the
   new diff only (#148). It
   validates each finding and posts only confirmed issues on the PR. Report what it posted. Fix the findings
   only when asked.

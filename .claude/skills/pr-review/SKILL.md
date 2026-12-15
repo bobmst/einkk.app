@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a pull request with subagents sized to the change (none for docs-only or other no-logic changes, which the main session reviews itself; one reviewer for a contained logic change; up to four for risky ones; one reviewer on the new diff when a reviewed PR gets new commits), keep only validated high-signal findings, and post them on the PR. Run it right after opening a pull request in this repository (AGENTS.md requires it), or when asked to review a PR. Usage /pr-review <PR number or URL> [--comment].
+description: Review a pull request with subagents sized to the change (none for docs-only or other no-logic changes, which the main session reviews itself; one reviewer for a contained logic change; two for risky ones; one reviewer on the new diff when a reviewed PR gets new commits), keep only validated high-signal findings, and post them on the PR. Run it right after opening a pull request in this repository (AGENTS.md requires it), or when asked to review a PR. Usage /pr-review <PR number or URL> [--comment].
 ---
 
 # PR review
@@ -49,7 +49,7 @@ Steps 1–3 are lookups. Do them yourself with `gh`; they need no agent.
    of the current head, review only what changed since it: get the diff with
    `gh api repos/<owner>/<repo>/compare/<reviewed sha>...<head sha> -H "Accept: application/vnd.github.diff"`.
    Skip step 3 and review that diff with one `opus` reviewer that covers both bugs and
-   instruction-file compliance (Agent 4's remit plus Agents 1–2's). If the new diff has no logic
+   instruction-file compliance (Agent 2's remit plus Agent 1's). If the new diff has no logic
    changes (as tier S defines them), review it yourself in the main session instead. If the earlier
    head is no longer an ancestor (a force-push), review the whole PR at its tier as usual.
 
@@ -64,22 +64,24 @@ Steps 1–3 are lookups. Do them yourself with `gh`; they need no agent.
    | Tier | When | Reviewers |
    |---|---|---|
    | **S** | No logic changes: docs, comments, instruction or skill text, test-only changes, renames, constants or config values, wording in UI text | none: the main session reviews the diff itself, for instruction-file compliance plus anything that breaks (a wrong path, a broken link or reference, a test that can't pass) |
-   | **M** | Logic changes confined to one module or feature, roughly under 300 changed lines of code | one `opus` agent for bugs and logic in the changed code (Agent 4) |
-   | **L** | Any of: writes to the DB or a schema/migration change; secrets, auth or anything security-sensitive; published outputs or a contract (outbox documents, schemas, the public site's data path); the forecast model; several modules; or over roughly 300 changed lines of code | the four reviewers below |
+   | **M** | Logic changes confined to one module or feature, roughly under 300 changed lines of code | one `opus` agent for bugs and logic in the changed code (Agent 2) |
+   | **L** | Any of: writes to the DB or a schema/migration change; secrets, auth or anything security-sensitive; published outputs or a contract (outbox documents, schemas, the public site's data path); the forecast model; several modules; or over roughly 300 changed lines of code | two: Agent 1 (`sonnet`, instruction-file compliance) and Agent 2 (`opus`, bugs and logic, reading the code around the change) |
 
    When unsure between two tiers, take the larger. Say which tier you chose and why, in one line,
    before launching anything.
 
 4. **Review** (the tier's agents, in parallel). Each returns a list of issues, each with a
    description, its file and line, and why it was flagged (`instruction file` or `bug`). Tier L
-   uses all four, and tier M uses Agent 4 only. Tier S launches no agent: the main session reads
+   uses both agents, and tier M uses Agent 2 only. Tier S launches no agent: the main session reads
    the diff and the instruction files itself and applies the same rules below.
-   - **Agents 1 and 2** (`sonnet`): instruction-file compliance. A rule applies to a file only if
-     its instruction file sits in that file's directory or a parent of it.
-   - **Agent 3** (`opus`): obvious bugs, reading only the diff. Flag only significant bugs that
-     the diff alone proves.
-   - **Agent 4** (`opus`): problems in the introduced code: wrong logic, security holes, broken
-     edge cases. Only issues inside the changed code.
+   - **Agent 1** (`sonnet`): instruction-file compliance. A rule applies to a file only if its
+     instruction file sits in that file's directory or a parent of it.
+   - **Agent 2** (`opus`): problems in the introduced code, read together with the code around it
+     (callers, the modules it touches, workflow files): wrong logic, security holes, broken edge
+     cases, and the failure paths: what happens when each external call or write it adds or
+     changes fails. Only issues inside the changed code. (A separate diff-only reviewer was
+     dropped on 2026-12-14: in an audit it found about 3 issues in 74 runs, nearly all also found
+     by this one.)
 
    **High signal only.** Flag only:
    - code that won't compile, parse or type-check (syntax or type errors, missing imports,
