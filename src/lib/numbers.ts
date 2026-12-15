@@ -1,7 +1,9 @@
 // Number helpers shared by the forecast view and the report form.
 import type { ChangeEvent } from "react";
 import type { Lang } from "./i18n";
-import type { Cell, RankCell } from "./outbox";
+import type { TierId } from "./i18n";
+import type { Cell } from "./outbox";
+import type { Tier } from "./slice";
 
 /** Digits only, then grouped by thousands: "27635537449" -> "27,635,537,449". */
 export function groupDigits(input: string): string {
@@ -82,24 +84,42 @@ export function placement(cells: Cell[], value: number): Placement | null {
   return null;
 }
 
-export type RankPlacement =
-  | { kind: "above"; rank: number }
-  | { kind: "between"; above: number; below: number }
-  | { kind: "below"; rank: number };
+export type TierPlacement =
+  | { kind: "above" | "below"; tier: TierId }
+  | { kind: "at"; percentile: number }
+  | { kind: "rank"; rank: number };
 
 /**
- * Where a damage (0.1B) sits among the in-game rank forecasts (#50, #100, ...): at or
- * above the best one, between two, or below the last. Ranks are their own axis, so this
- * never says which rank the damage is, only which forecasts it clears.
+ * Where a damage (0.1B) lands among every tier (tiersOf, best first): above the best or below the
+ * last; between two % tiers, the percentile in log terms (placement); between two ranks, the nearer
+ * of the two in log terms ("about #100"): the forecast can't place a damage closer than that (#274); between the last rank and the top % tier, the percentile read off the % curve
+ * carried past its top tier (its top two tiers, in log terms), since the ranks give no percentile.
  */
-export function rankPlacement(cells: RankCell[], value: number): RankPlacement | null {
-  const sorted = [...cells].sort((a, b) => a.rank - b.rank);
-  if (sorted.length === 0) return null;
-  if (value >= sorted[0].value) return { kind: "above", rank: sorted[0].rank };
-  for (let i = 1; i < sorted.length; i++) {
-    if (value >= sorted[i].value) return { kind: "between", above: sorted[i - 1].rank, below: sorted[i].rank };
+export function tierPlacement(tiers: Tier[], value: number): TierPlacement | null {
+  if (tiers.length < 2) return null;
+  if (value >= tiers[0].value) return { kind: "above", tier: tiers[0].id };
+  const last = tiers[tiers.length - 1];
+  if (value < last.value) return { kind: "below", tier: last.id };
+  for (let i = 0; i < tiers.length - 1; i++) {
+    const [a, b] = [tiers[i], tiers[i + 1]];
+    if (value > a.value || value < b.value) continue;
+    if ("pct" in a.id && "pct" in b.id) {
+      const at = placement([{ percentile: a.id.pct, value: a.value }, { percentile: b.id.pct, value: b.value }], value);
+      return at && at.kind === "at" ? at : null;
+    }
+    if ("rank" in a.id && "rank" in b.id) {
+      const f = a.value === b.value ? 0 : (a.value - value) / (a.value - b.value);
+      return { kind: "rank", rank: f < 0.5 ? a.id.rank : b.id.rank };
+    }
+    // a rank above, a % tier below: carry the % curve's top segment up to the damage
+    const c = tiers[i + 2];
+    if ("pct" in b.id && c && "pct" in c.id && c.value < b.value) {
+      const slope = (Math.log(c.id.pct) - Math.log(b.id.pct)) / (c.value - b.value);
+      return { kind: "at", percentile: Math.exp(Math.log(b.id.pct) + slope * (value - b.value)) };
+    }
+    return { kind: "above", tier: b.id };
   }
-  return { kind: "below", rank: sorted[sorted.length - 1].rank };
+  return null;
 }
 
 /** The curve's value at a rank percentile, interpolated in log(percentile); the nearest cell beyond them. */

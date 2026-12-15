@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandwidth, cdf, chanceCell, chances, chanceText, density, quantile, ratios, tierFor } from "../src/lib/slice";
+import { bandwidth, cdf, chanceCell, chances, chanceText, density, quantile, ratios, tierFor, tierKey, type Tier } from "../src/lib/slice";
 import type { Prediction } from "../src/lib/outbox";
 
 const base = { prediction: 200, band: { lo: 184, hi: 216, level: 0.9, method: "conformal_walk_forward" } } as unknown as Prediction;
@@ -71,17 +71,22 @@ describe("tier slice", () => {
   });
 });
 
+/** % tiers sharing one set of misses, as tiersOf builds them (the range plays no part here). */
+const T = (cells: { percentile: number; value: number }[], xs: number[]): Tier[] =>
+  cells.map((c) => ({ key: tierKey({ pct: c.percentile }), id: { pct: c.percentile }, value: c.value,
+                      lo: c.value, hi: c.value, level: 0.9, xs }));
+
 describe("chances", () => {
   const cells = [0.5, 0.7, 1, 2, 3, 5, 10].map((percentile) => ({ percentile, value: 100 / percentile }));
   const xs = [0.97, 0.98, 0.99, 1, 1, 1.01, 1.02, 1.03];
   it("gives each tier the slice's own chance", () => {
-    const odds = chances(xs, cells, 25);
-    for (const c of cells) expect(odds.get(c.percentile)).toBeCloseTo(cdf(xs, 25 / c.value), 12);
+    const odds = chances(T(cells, xs), 25);
+    for (const c of cells) expect(odds.get(tierKey({ pct: c.percentile }))).toBeCloseTo(cdf(xs, 25 / c.value), 12);
   });
   it("reads a score between two tiers' ranges as nearly sure of one, nearly out of the other", () => {
-    const odds = chances(xs, cells, 25);            // 3% line 33.3, 5% line 20
-    expect(odds.get(3)).toBeLessThan(0.01);
-    expect(odds.get(5)).toBeGreaterThan(0.99);
+    const odds = chances(T(cells, xs), 25);            // 3% line 33.3, 5% line 20
+    expect(odds.get("p3")).toBeLessThan(0.01);
+    expect(odds.get("p5")).toBeGreaterThan(0.99);
   });
 });
 
@@ -98,27 +103,27 @@ describe("tierFor", () => {
   const cells = [0.5, 0.7, 1, 2, 3, 5, 10].map((percentile) => ({ percentile, value: 100 / percentile }));
   const xs = [0.97, 0.98, 0.99, 1, 1, 1.01, 1.02, 1.03];      // median 1
   it("opens on 3% with no score", () => {
-    expect(tierFor(cells, null, xs)).toBe(3);
-    expect(tierFor(cells.filter((c) => c.percentile !== 3), null, xs)).toBe(0.5);
+    expect(tierFor(T(cells, xs), null)).toBe("p3");
+    expect(tierFor(T(cells.filter((c) => c.percentile !== 3), xs), null)).toBe("p0.5");
   });
   it("opens on the tier whose chance is nearest even", () => {
-    const odds = chances(xs, cells, 34);                     // just above the 3% line (33.3)
+    const odds = chances(T(cells, xs), 34);                     // just above the 3% line (33.3)
     const nearest = [...odds].sort((a, b) => Math.abs(a[1] - 0.5) - Math.abs(b[1] - 0.5))[0][0];
-    expect(odds.get(3)).toBeGreaterThan(0.6);
-    expect(odds.get(3)).toBeLessThan(0.99);
-    expect(tierFor(cells, 34, xs)).toBe(nearest);
-    expect(tierFor(cells, 34, xs)).toBe(3);
-    expect(tierFor(cells, 40, xs)).toBe(3);                  // between 2% (50) and 3%, nearer 3%
-    expect(tierFor(cells, 25, xs)).toBe(5);                  // in the 3%-5% gap, nearer 5% (20)
+    expect(odds.get("p3")).toBeGreaterThan(0.6);
+    expect(odds.get("p3")).toBeLessThan(0.99);
+    expect(tierFor(T(cells, xs), 34)).toBe(nearest);
+    expect(tierFor(T(cells, xs), 34)).toBe("p3");
+    expect(tierFor(T(cells, xs), 40)).toBe("p3");                  // between 2% (50) and 3%, nearer 3%
+    expect(tierFor(T(cells, xs), 25)).toBe("p5");                  // in the 3%-5% gap, nearer 5% (20)
   });
   it("follows the chance, not the distance, on a skewed curve", () => {
     const skewed = [0.9, 0.97, 0.98, 0.99, 1, 1, 1.01, 1.01];   // a long low tail
-    const odds = chances(skewed, cells, 34);
+    const odds = chances(T(cells, skewed), 34);
     const nearest = [...odds].sort((a, b) => Math.abs(a[1] - 0.5) - Math.abs(b[1] - 0.5))[0][0];
-    expect(tierFor(cells, 34, skewed)).toBe(nearest);
+    expect(tierFor(T(cells, skewed), 34)).toBe(nearest);
   });
   it("still ranks the tiers when every chance has run out", () => {
-    expect(tierFor(cells, 1000, xs)).toBe(0.5);              // above every tier
-    expect(tierFor(cells, 1, xs)).toBe(10);                  // below every tier
+    expect(tierFor(T(cells, xs), 1000)).toBe("p0.5");              // above every tier
+    expect(tierFor(T(cells, xs), 1)).toBe("p10");                  // below every tier
   });
 });

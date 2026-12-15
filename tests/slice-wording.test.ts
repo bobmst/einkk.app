@@ -26,7 +26,7 @@ describe("the slice's range", () => {
 
   for (const lang of LANGS) {
     it(`names the tier, the forecast, the level and both ends in ${lang}`, () => {
-      const line = text(lang).sliceLine(3, "X", 85.7, "A", "B");
+      const line = text(lang).sliceLine({ pct: 3 }, "X", 85.7, "A", "B");
       for (const part of ["3", "X", "85.7", "A", "B"]) expect(line).toContain(part);
     });
   }

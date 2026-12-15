@@ -5,7 +5,8 @@
 // scored the signed curve worse on every route (bobmst/einkk.app#50). The range
 // the slice marks is not read off this curve: it is the engine's band, the same
 // one the tier table shows (#92), so the page never shows two ranges for one line.
-import type { Cell, Prediction, RankCell } from "./outbox";
+import type { TierId } from "./i18n";
+import type { Cell, Prediction } from "./outbox";
 
 export type Band = { level: number; lo: number; hi: number };
 
@@ -30,9 +31,50 @@ export function ratios(p: Prediction): number[] {
   if (misses.length >= 3) return misses.flatMap((m) => [1 / (1 + m), 1 / (1 - m)]);
   // an older document without residuals: a normal shape matching its band
   const band = p.bands?.length ? p.bands[p.bands.length - 1] : { ...p.band, level: p.band.level ?? 0.9 };
-  const half = (band.hi - band.lo) / 2 / p.prediction;
-  const sd = half / normalQuantile(0.5 + (band.level ?? 0.9) / 2);
+  return bandRatios(p.prediction, band.lo, band.hi, band.level ?? 0.9);
+}
+
+/** final / forecast ratios for a line known only by its band: a normal shape matching it. */
+export function bandRatios(value: number, lo: number, hi: number, level: number): number[] {
+  const sd = (hi - lo) / 2 / value / normalQuantile(0.5 + level / 2);
   return [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].flatMap((z) => [1 + z * sd, 1 - z * sd]);
+}
+
+/**
+ * Every tier the page shows, best first: the in-game ranks (#50, #100, #200; contract 0.10.0),
+ * the finer tiers above the top % tier, then the % tiers.
+ * A % tier carries the 3% line's band scaled to it and the line's misses (ratios); a rank carries
+ * its own range and a shape matching it.
+ */
+export interface Tier {
+  key: string;
+  id: TierId;
+  value: number;
+  lo: number;
+  hi: number;
+  level: number;
+  xs: number[];
+  extrapolated?: boolean;
+}
+
+export const tierKey = (id: TierId) => ("pct" in id ? `p${id.pct}` : `r${id.rank}`);
+/** A tier's short label: "0.5%", or "#50" for an in-game rank. */
+export const tierLabel = (id: TierId) => ("pct" in id ? `${id.pct}%` : `#${id.rank}`);
+
+export function tiersOf(p: Prediction, cells: Cell[]): Tier[] {
+  const xs = ratios(p);
+  const pcts: Tier[] = [...cells].sort((a, b) => a.percentile - b.percentile).map((c) => ({
+    key: tierKey({ pct: c.percentile }), id: { pct: c.percentile }, value: c.value, ...tierRange(p, c.value), xs,
+    ...(c.extrapolated ? { extrapolated: true } : {}),
+  }));
+  const level = bandsOf(p).at(-1)!.level;
+  const ranks: Tier[] = [...(p.rank_cells ?? [])].sort((a, b) => a.rank - b.rank).map((r) => {
+    const own = r.lo !== undefined && r.hi !== undefined && r.level !== undefined
+      ? { lo: r.lo, hi: r.hi, level: r.level } : { lo: r.value, hi: r.value, level };
+    return { key: tierKey({ rank: r.rank }), id: { rank: r.rank }, value: r.value, ...own,
+             xs: bandRatios(r.value, own.lo, own.hi, own.level) };
+  });
+  return [...ranks, ...pcts];
 }
 
 /** Silverman's rule, floored so a handful of near-equal misses still gives a curve. */
@@ -85,11 +127,14 @@ export function cdf(xs: number[], ratio: number): number {
   return cdfAt(xs, bandwidth(xs), ratio);
 }
 
-/** Chance `score` makes each tier (its line ends at or below the score), by percentile.
- *  Every tier's line shares the curve's shape, scaled to that tier's forecast damage. */
-export function chances(xs: number[], cells: Cell[], score: number): Map<number, number> {
-  const h = bandwidth(xs);
-  return new Map(cells.map((c) => [c.percentile, cdfAt(xs, h, score / c.value)]));
+/** Chance `score` makes each tier (its line ends at or below the score), by tier key. Each
+ *  tier's line follows its own misses' shape (the % tiers share the 3% line's), scaled to it. */
+export function chances(tiers: Tier[], score: number): Map<string, number> {
+  const h = new Map<number[], number>();
+  return new Map(tiers.map((t) => {
+    if (!h.has(t.xs)) h.set(t.xs, bandwidth(t.xs));
+    return [t.key, cdfAt(t.xs, h.get(t.xs)!, score / t.value)];
+  }));
 }
 
 /** The ratio below which the final line ends with chance `q`. */
@@ -123,15 +168,6 @@ function normalQuantile(q: number): number {               // bisection on the c
   return (lo + hi) / 2;
 }
 
-/** Chance `score` clears a rank forecast (that rank's final score ends at or below it), read
- *  off the cell's own range as a normal spread in log terms; null for a cell without one. */
-export function rankChance(cell: RankCell, score: number): number | null {
-  if (cell.lo === undefined || cell.hi === undefined || cell.level === undefined) return null;
-  if (!(cell.lo > 0 && cell.hi > cell.lo && cell.value > 0)) return null;
-  const sd = Math.log(cell.hi / cell.lo) / 2 / normalQuantile(0.5 + cell.level / 2);
-  return 0.5 * (1 + erf(Math.log(score / cell.value) / (sd * SQRT2)));
-}
-
 /** "about 70%" style: a whole percent, held within 1-99 so it never claims certainty. */
 export function chanceText(c: number): string {
   return `${Math.min(99, Math.max(1, Math.round(c * 100)))}%`;
@@ -150,13 +186,13 @@ export function chanceCell(c: number): string {
  *  sure of one and nearly out of the other); 3% (or the first tier) with no score.
  *  Where chances have run out to 0 or 1 alike, the tier whose line is nearest the
  *  score in log terms; the higher tier on a full tie. */
-export function tierFor(cells: Cell[], score: number | null, xs: number[]): number {
-  const sorted = [...cells].sort((a, b) => a.percentile - b.percentile);
-  if (!score) return sorted.some((c) => c.percentile === 3) ? 3 : sorted[0].percentile;
-  const odds = chances(xs, sorted, score);
-  const key = (c: Cell) => [Math.abs((odds.get(c.percentile) ?? 0) - 0.5), Math.abs(Math.log(score / c.value))];
-  return sorted.reduce((best, c) => {
-    const [a, b] = [key(c), key(best)];
-    return a[0] < b[0] - 1e-9 || (Math.abs(a[0] - b[0]) <= 1e-9 && a[1] < b[1] - 1e-12) ? c : best;
-  }).percentile;
+export function tierFor(tiers: Tier[], score: number | null): string {
+  const three = tierKey({ pct: 3 });
+  if (!score) return tiers.some((t) => t.key === three) ? three : tiers[0].key;
+  const odds = chances(tiers, score);
+  const key = (t: Tier) => [Math.abs((odds.get(t.key) ?? 0) - 0.5), Math.abs(Math.log(score / t.value))];
+  return tiers.reduce((best, t) => {
+    const [a, b] = [key(t), key(best)];
+    return a[0] < b[0] - 1e-9 || (Math.abs(a[0] - b[0]) <= 1e-9 && a[1] < b[1] - 1e-12) ? t : best;
+  }).key;
 }

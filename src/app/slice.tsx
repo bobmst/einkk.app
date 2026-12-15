@@ -12,11 +12,11 @@ import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import Measured from "./measured";
 import { damage, type Lang, type Text } from "@/lib/i18n";
-import type { Cell, Prediction } from "@/lib/outbox";
-import { cdf, chanceText, density, quantile, ratios, tierRange } from "@/lib/slice";
+import type { Prediction } from "@/lib/outbox";
+import { cdf, chanceText, density, quantile, tierLabel, type Tier } from "@/lib/slice";
 
-export default function Slice({ p, cells, score, tier, onTier, lang, t }: {
-  p: Prediction; cells: Cell[]; score: number | null; tier: number; onTier: (tier: number) => void;
+export default function Slice({ p, tiers, score, tier, onTier, lang, t }: {
+  p: Prediction; tiers: Tier[]; score: number | null; tier: string; onTier: (tier: string) => void;
   lang: Lang; t: Text;
 }) {
   const theme = useTheme();
@@ -24,12 +24,12 @@ export default function Slice({ p, cells, score, tier, onTier, lang, t }: {
   const dark = (mode === "system" ? systemMode : mode) === "dark";
   const range = { stroke: (theme.vars ?? theme).palette.text.secondary, strokeDasharray: "4 3",
                   strokeOpacity: dark ? 0.75 : 1, shapeRendering: "crispEdges" as const };
-  const cell = cells.find((c) => c.percentile === tier) ?? cells[0];
-  const xs = ratios(p);
-  // The range is the engine's widest band scaled to this tier, the same numbers and level as
-  // the tier table's range column (#92); the curve only draws the shape and gives the chance.
-  // The solid line marks the tier's forecast damage, the same value as the table's damage column.
-  const { lo, hi, level } = tierRange(p, cell.value);
+  const cell = tiers.find((x) => x.key === tier) ?? tiers[0];
+  // The range is the tier's own, the same numbers and level as the tier table's range column
+  // (#92): the engine's widest band scaled to a % tier, a rank's own range (contract 0.10.0).
+  // The curve only draws the shape and gives the chance; the solid line marks the tier's
+  // forecast damage, the same value as the table's damage column.
+  const { xs, lo, hi, level } = cell;
 
   // the axis covers the curve and the band, so both dashed lines always show
   const from = Math.min(quantile(xs, 0.002), lo / cell.value);
@@ -44,12 +44,12 @@ export default function Slice({ p, cells, score, tier, onTier, lang, t }: {
   return (
     <Box sx={{ mt: 2 }}>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", mb: 1 }}>
-        <Typography variant="subtitle2" sx={{ mr: 0.5 }}>{t.sliceTitle(tier)}</Typography>
-        {cells.map((c) => (
-          <Chip key={c.percentile} size="small" label={`${c.percentile}%`} clickable
-                color={c.percentile === tier ? "primary" : "default"}
-                variant={c.percentile === tier ? "filled" : "outlined"}
-                onClick={() => onTier(c.percentile)} />
+        <Typography variant="subtitle2" sx={{ mr: 0.5 }}>{t.sliceTitle(cell.id)}</Typography>
+        {tiers.map((x) => (
+          <Chip key={x.key} size="small" label={tierLabel(x.id)} clickable
+                color={x.key === cell.key ? "primary" : "default"}
+                variant={x.key === cell.key ? "filled" : "outlined"}
+                onClick={() => onTier(x.key)} />
         ))}
       </Stack>
       <Box sx={{ mx: -1 }}>
@@ -83,12 +83,12 @@ export default function Slice({ p, cells, score, tier, onTier, lang, t }: {
         )}</Measured>
       </Box>
       <Typography variant="body2">
-        {t.sliceLine(cell.percentile, damage(lang, cell.value), Math.round(level * 1000) / 10,
+        {t.sliceLine(cell.id, damage(lang, cell.value), Math.round(level * 1000) / 10,
                      damage(lang, lo), damage(lang, hi))}
       </Typography>
       {chance !== null && (
         <Typography variant="body1" sx={{ mt: 0.5, fontWeight: 700, color: "warning.main" }}>
-          {t.chance(tier, chanceText(chance))}
+          {t.chance(cell.id, chanceText(chance))}
         </Typography>
       )}
       {p.state.known_days < 3 && (
