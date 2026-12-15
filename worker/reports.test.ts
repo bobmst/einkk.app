@@ -170,6 +170,17 @@ describe("POST /api/reports", () => {
     expect(fast.status).toBe(201);
   });
 
+  it("takes the read time from its own clock when the player kept \"now\" and sent none (#150)", async () => {
+    const now: Record<string, unknown> = { ...valid };
+    delete now.read_at;
+    const response = await handleReport(post(now), env, NOW);
+    expect(response.status).toBe(201);
+    const doc = JSON.parse(db.rows[0].doc);
+    expect(doc.read_at).toBe("2026-10-30T03:41:12Z");
+    expect(doc.read_at).toBe(doc.submitted_at);
+    expect(new Validator(reportSchema as unknown as Schema, "2020-12").validate(doc).valid).toBe(true);
+  });
+
   it("refuses a read time the contract allows but JavaScript can't read", async () => {
     // a leap second passes the format check (only at 23:59:60 UTC) but is NaN to Date
     const response = await handleReport(post({ ...valid, read_at: "2026-10-29T23:59:60Z" }), env, NOW);

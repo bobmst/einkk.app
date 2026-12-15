@@ -10,7 +10,8 @@ const never = () => new Promise<Response>(() => {});      // a request that neve
 
 /**
  * Replace window.fetch for /api/* with the fixture's answers. `post` is what a report or a
- * final result gets back: "ok" (201) or one of the Worker's error codes.
+ * final result gets back: "ok" (201), one of the Worker's error codes, or "read_at_future", the
+ * Worker's refusal of a read time after its clock (#150).
  */
 export function installFakeApi(fixture: Fixture, post: string) {
   const real = window.fetch.bind(window);
@@ -22,7 +23,11 @@ export function installFakeApi(fixture: Fixture, post: string) {
     if ((init?.method ?? "GET") === "POST") {
       if (path === "/api/checks") return new Response(null, { status: 204 });
       await new Promise((r) => setTimeout(r, 600));        // long enough to see "Sending…"
-      return post === "ok" ? json({ id: "preview" }, 201) : json({ error: post }, post === "rate_limited" ? 429 : 400);
+      if (post === "ok") return json({ id: "preview" }, 201);
+      if (post === "read_at_future") {
+        return json({ error: "invalid_report", errors: [{ at: "#/read_at", rule: "future" }] }, 400);
+      }
+      return json({ error: post }, post === "rate_limited" ? 429 : 400);
     }
     if (path === "/api/health") return json(fixture.health);
     if (path === "/api/now.json") {

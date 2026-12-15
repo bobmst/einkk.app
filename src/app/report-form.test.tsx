@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
-import ReportForm, { ServerSelect, fromLocal } from "./report-form";
+import ReportForm, { ServerSelect, fromLocal, readAtField, refusalMessage } from "./report-form";
 import { serverName, serverStore, text } from "@/lib/i18n";
 import type { Server } from "@/lib/outbox";
 
@@ -60,5 +60,32 @@ describe("the read time (#110)", () => {
       .toEqual([2026, 10, 15, 22, 46]);
     // the same instant as the zone-explicit local parse, whatever zone the tests run in
     expect(at.getTime()).toBe(new Date(2026, 10, 15, 22, 46).getTime());
+  });
+
+  it("is sent only when the player picked one: \"now\" is the Worker's clock (#150)", () => {
+    expect(readAtField(false, "2026-11-15T22:46")).toEqual({});
+    expect(readAtField(true, "2026-11-15T22:46")).toEqual({ read_at: fromLocal("2026-11-15T22:46").toISOString() });
+  });
+});
+
+describe("a refused report (#150)", () => {
+  it("says the read time is wrong when the Worker refused the read time, not the rank and the damage", () => {
+    const future = { error: "invalid_report", errors: [{ at: "#/read_at", rule: "future" }] };
+    expect(refusalMessage(t, future)).toBe(t.readAtRefused);
+    expect(refusalMessage(t, { ...future, errors: [{ at: "#/read_at", rule: "format" }] })).toBe(t.readAtRefused);
+  });
+
+  it("keeps the code's own message for every other refusal", () => {
+    expect(refusalMessage(t, { error: "invalid_report", errors: [{ at: "#/damage", rule: "maximum" }] }))
+      .toBe(t.errors.invalid_report);
+    expect(refusalMessage(t, { error: "invalid_report" })).toBe(t.errors.invalid_report);
+    expect(refusalMessage(t, { error: "rate_limited" })).toBe(t.errors.rate_limited);
+  });
+
+  it("falls back to the general message for an unknown code or an unreadable body", () => {
+    expect(refusalMessage(t, { error: "bad_json" })).toBe(t.errors.other);
+    expect(refusalMessage(t, {})).toBe(t.errors.other);
+    expect(refusalMessage(t, null)).toBe(t.errors.other);
+    expect(refusalMessage(t, { error: "invalid_report", errors: [null, "x"] })).toBe(t.errors.invalid_report);
   });
 });

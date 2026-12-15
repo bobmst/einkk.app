@@ -87,6 +87,24 @@ export function fromLocal(value: string): Date {
   return new Date(y, m - 1, d, h, min);
 }
 
+/** The read time an in-raid report sends: a picked time as the instant it names, and none for
+ *  "now", which the Worker takes from its own clock (#150). A device clock running fast, or set
+ *  by hand in the wrong zone, put "now" in the future, and the Worker refused the report. */
+export function readAtField(timeSet: boolean, readAt: string): { read_at?: string } {
+  return timeSet ? { read_at: fromLocal(readAt).toISOString() } : {};
+}
+
+/** What the form says when the intake refuses a report. The Worker names the broken rule; a
+ *  refused read time gets its own message, not the one about rank and damage (#150). */
+export function refusalMessage(t: Text, body: unknown): string {
+  const { error, errors } = (body ?? {}) as { error?: unknown; errors?: unknown };
+  if (error === "invalid_report" && Array.isArray(errors)
+    && errors.some((e) => (e as { at?: unknown } | null)?.at === "#/read_at")) {
+    return t.readAtRefused;
+  }
+  return (typeof error === "string" && t.errors[error]) || t.errors.other;
+}
+
 const READ_AHEAD_MS = 60_000;                         // a clock a minute fast is still "now"
 
 type Step = "form" | "review" | "sent";
@@ -130,7 +148,7 @@ export default function ReportForm({ season, health, server, onServer, lang, t, 
   const [pct, setPct] = useState("");
   const [num, setNum] = useState("");
   const [readAt, setReadAt] = useState(localNow);
-  const [timeSet, setTimeSet] = useState(false);       // until changed, "now" is when Next is pressed
+  const [timeSet, setTimeSet] = useState(false);       // until changed, "now": the Worker's clock (#150)
   const [token, setToken] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -244,7 +262,7 @@ export default function ReportForm({ season, health, server, onServer, lang, t, 
           season: season.season,
           ...(mode === "pc" ? { rank_pc: pctNumber } : { rank_n: numNumber }),
           damage: tenthB,
-          ...(final ? { browser_id: browserId() } : { read_at: fromLocal(readAt).toISOString() }),
+          ...(final ? { browser_id: browserId() } : readAtField(timeSet, readAt)),
           turnstile_token: token,
         }),
       });
@@ -252,8 +270,7 @@ export default function ReportForm({ season, health, server, onServer, lang, t, 
         if (!final) lastReport.set(season.season, server, score);
         setStep("sent");
       } else {
-        const code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
-        setError((code && t.errors[code]) || t.errors.other);
+        setError(refusalMessage(t, await response.json().catch(() => ({}))));
         setAttempt((n) => n + 1);                        // tokens are single-use
       }
     } catch {
@@ -405,7 +422,6 @@ export default function ReportForm({ season, health, server, onServer, lang, t, 
             <Box>
               <Button variant="contained" disabled={!scoreOk || !rankOk || (!final && !readAt)}
                       onClick={() => {
-                        if (!final && !timeSet) setReadAt(localNow());
                         if (!final && timeSet && fromLocal(readAt).getTime() > Date.now() + READ_AHEAD_MS) {
                           setError(t.readAtFuture);
                           return;
