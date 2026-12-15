@@ -24,9 +24,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   繁體中文) plus Español, all in `src/lib/i18n.ts`. Damage is in 0.1B (1e8) units unless a field says
   otherwise; the page shows it as 亿/億/억, or as billions to three decimals in English and Spanish.
 - **Every new pull request gets a review.** Right after opening a PR, run the `pr-review` skill on it
-  with `--comment` (`.claude/skills/pr-review/SKILL.md`). It sizes the review to the change: one
-  reviewer for a change with no logic (docs, comments, config, tests only), two for a contained
-  logic change, four for a risky one (secrets, the data path or contracts, several modules). It
+  with `--comment` (`.claude/skills/pr-review/SKILL.md`). It sizes the review to the change: no
+  subagent for a change with no logic (docs, comments, config, tests only), which the main session
+  reviews itself; one reviewer for a contained logic change; four for a risky one (secrets, the
+  data path or contracts, several modules). New commits on a reviewed PR get one reviewer on the
+  new diff only (#148). It
   validates each finding and posts only confirmed issues on the PR. Report what it posted. Fix the findings
   only when asked.
 - **Every new season needs its boss art.** Once enikk.app shows the boss, run `npm run boss-image -- <season>`,
