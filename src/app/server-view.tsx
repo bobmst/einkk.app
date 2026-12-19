@@ -26,7 +26,7 @@ import { axisDamage, placement, regroupField, scoreToTenthB, tierPlacement } fro
 import type { Prediction } from "@/lib/outbox";
 import Measured from "./measured";
 import Slice from "./slice";
-import { bandsOf, chanceCell, chances, tierFor, tierLabel, tiersOf, type Band } from "@/lib/slice";
+import { bandsOf, cellEdge, chanceCell, chances, tierFor, tierLabel, tiersOf, type Band } from "@/lib/slice";
 import { plausible, recordCheck, reportPrefill, SETTLE_MS } from "@/lib/check-record";
 
 const pctLabel = (level: number) => `${Math.round(level * 1000) / 10}%`;
@@ -137,7 +137,8 @@ export function Distribution({ p, lang, t, live = false }: { p: Prediction; lang
   const pcts = cells.map((c) => c.percentile);
   const bands = bandsOf(p);                                   // narrowest first
   const widest = bands[bands.length - 1];
-  const at = (b: Band, side: "lo" | "hi") => cells.map((c) => (c.value * b[side]) / p.prediction);
+  // each band scaled to every cell; a cell with its own range (contract 0.11.0) widens to it
+  const at = (b: Band, side: "lo" | "hi") => cells.map((c) => cellEdge(p, c, b, side));
   const fmt = (v: number | null) => (v === null ? "" : damage(lang, v));
   const hidden = () => null;                                  // kept out of the tooltip
   // every tier, best first: the in-game ranks above the % tiers (#50 / #100 / #200, contract 0.10.0)
