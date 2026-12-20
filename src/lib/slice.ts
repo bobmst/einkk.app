@@ -22,6 +22,27 @@ export function tierRange(p: Prediction, value: number): Band {
   return { level: band.level, lo: (value * band.lo) / p.prediction, hi: (value * band.hi) / p.prediction };
 }
 
+/** A % cell's own range (contract 0.11.0: lo, hi and level), or null when it carries the line's band. */
+export function ownRange(c: Cell): Band | null {
+  return c.level !== undefined && c.lo !== undefined && c.hi !== undefined ? { level: c.level, lo: c.lo, hi: c.hi } : null;
+}
+
+/**
+ * A cell's edge at one of the line's bands, as the chart shades it: the band scaled to the cell,
+ * and for a cell with its own range, its distance from the value stretched so the widest band
+ * reaches the cell's own edge (the nested bands keep their proportions).
+ */
+export function cellEdge(p: Prediction, c: Cell, b: Band, side: "lo" | "hi"): number {
+  const scaled = (c.value * b[side]) / p.prediction;
+  const own = ownRange(c);
+  if (!own) return scaled;
+  const widest = bandsOf(p).at(-1)!;
+  const lineGap = Math.abs(widest[side] / p.prediction - 1);
+  const ownGap = Math.abs(own[side] / c.value - 1);
+  if (lineGap <= 0) return own[side];
+  return c.value * (1 + (b[side] / p.prediction - 1) * (ownGap / lineGap));
+}
+
 const SQRT2 = Math.SQRT2;
 
 /** final / forecast ratios the misses imply, each miss both ways round:
@@ -43,8 +64,8 @@ export function bandRatios(value: number, lo: number, hi: number, level: number)
 /**
  * Every tier the page shows, best first: the in-game ranks (#50, #100, #200; contract 0.10.0),
  * the finer tiers above the top % tier, then the % tiers.
- * A % tier carries the 3% line's band scaled to it and the line's misses (ratios); a rank carries
- * its own range and a shape matching it.
+ * A % tier carries the 3% line's band scaled to it and the line's misses (ratios); a rank, and a
+ * % tier whose cell has its own range (contract 0.11.0), carries that range and a shape matching it.
  */
 export interface Tier {
   key: string;
@@ -63,10 +84,14 @@ export const tierLabel = (id: TierId) => ("pct" in id ? `${id.pct}%` : `#${id.ra
 
 export function tiersOf(p: Prediction, cells: Cell[]): Tier[] {
   const xs = ratios(p);
-  const pcts: Tier[] = [...cells].sort((a, b) => a.percentile - b.percentile).map((c) => ({
-    key: tierKey({ pct: c.percentile }), id: { pct: c.percentile }, value: c.value, ...tierRange(p, c.value), xs,
-    ...(c.extrapolated ? { extrapolated: true } : {}),
-  }));
+  const pcts: Tier[] = [...cells].sort((a, b) => a.percentile - b.percentile).map((c) => {
+    const own = ownRange(c);               // a tier with its own range (contract 0.11.0) is shaped like a rank
+    return {
+      key: tierKey({ pct: c.percentile }), id: { pct: c.percentile }, value: c.value,
+      ...(own ?? tierRange(p, c.value)), xs: own ? bandRatios(c.value, own.lo, own.hi, own.level) : xs,
+      ...(c.extrapolated ? { extrapolated: true } : {}),
+    };
+  });
   const level = bandsOf(p).at(-1)!.level;
   const ranks: Tier[] = [...(p.rank_cells ?? [])].sort((a, b) => a.rank - b.rank).map((r) => {
     const own = r.lo !== undefined && r.hi !== undefined && r.level !== undefined

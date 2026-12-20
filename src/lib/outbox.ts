@@ -87,6 +87,7 @@ export interface Cell {
   lo?: number;
   hi?: number;
   extrapolated?: boolean;
+  level?: number;       // with lo and hi: the cell's own range (contract 0.11.0); else the line's band scaled
 }
 
 /** The predicted final score at one in-game rank (contract 0.10.0): its own axis, never a percentile. */
