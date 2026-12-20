@@ -16,6 +16,8 @@ const HOUR = 3_600_000;
 const SEASON = 50;                       // no real season: nobody mistakes these numbers for one
 const TIERS = [0.5, 0.7, 1, 2, 3, 5, 10];
 const SHAPE = [1.4, 1.32, 1.24, 1.1, 1, 0.87, 0.67];     // each tier's value over the 3% line
+/** Preview numbers only: the 15/20/30% tiers, each [percentile, value over the 3% line, half-width]. */
+const TAIL = [[15, 0.47, 0.08], [20, 0.33, 0.13], [30, 0.14, 0.3]] as const;
 
 /** What the fake API answers (src/preview/fake-api.ts). */
 export interface Fixture {
@@ -118,7 +120,7 @@ function prediction(now: number, server: Server, o: PredictionOpts, seasonNo = S
         percentile, value: Math.round(line * SHAPE[i] * 100) / 100, ...(percentile === 0.5 ? { extrapolated: true } : {}),
       })),
       // preview numbers only: tiers further down with their own range (contract 0.11.0)
-      ...([[15, 0.47, 0.08], [20, 0.33, 0.13], [30, 0.14, 0.3]] as const).map(([percentile, x, w]) => {
+      ...TAIL.map(([percentile, x, w]) => {
         const v = line * x;
         return { percentile, value: Math.round(v * 100) / 100, lo: Math.round(v * (1 - w) * 100) / 100,
                  hi: Math.round(v * (1 + w) * 100) / 100, level: 0.9 };
@@ -196,9 +198,13 @@ const curve = (line: number) => ({
   points: [0.4, 0.9, 1.6, 2.4, 2.9, 3.05, 3.1, 4.2, 6.5].map((rank_pc) => ({
     rank_pc, damage: Math.round(line * (rank_pc < 3 ? 1 + (3 - rank_pc) * 0.09 : 1 - (rank_pc - 3) * 0.05) * 100) / 100,
   })),
-  cells: TIERS.map((percentile, i) => ({
-    percentile, value: Math.round(line * SHAPE[i] * 100) / 100, ...(percentile >= 10 ? { extrapolated: true } : {}),
-  })),
+  cells: [
+    ...TIERS.map((percentile, i) => ({
+      percentile, value: Math.round(line * SHAPE[i] * 100) / 100, ...(percentile >= 10 ? { extrapolated: true } : {}),
+    })),
+    // the 15/20/30% tiers the engine adds after the close, unmarked (no range in finals)
+    ...TAIL.map(([percentile, x]) => ({ percentile, value: Math.round(line * x * 100) / 100 })),
+  ],
 });
 
 const settledServers = (): FinalsServer[] => [
