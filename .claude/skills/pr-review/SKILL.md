@@ -24,13 +24,11 @@ with changes for these repositories:
 ## Rules for every agent
 
 Pass these rules to every subagent you launch:
-- Tools work. Don't test them, and don't make exploratory calls.
+- Tools work. Don't make calls just to test them.
 - Call a tool only when the task needs it.
 - Use `gh` for GitHub. Don't use web fetch.
 - Every reviewer and validator gets the PR's title and description, so it knows what the author
   meant to do.
-
-Start with a task list of the steps below.
 
 ## Steps
 
@@ -63,7 +61,7 @@ Steps 1–3 are lookups. Do them yourself with `gh`; they need no agent.
 
    | Tier | When | Reviewers |
    |---|---|---|
-   | **S** | No logic changes: docs, comments, instruction or skill text, test-only changes, renames, constants or config values, wording in UI text | none: the main session reviews the diff itself, for instruction-file compliance plus anything that breaks (a wrong path, a broken link or reference, a test that can't pass) |
+   | **S** | No logic changes: docs, comments, instruction or skill text, test-only changes, renames, constants or config values, wording in UI text | none: the main session reviews the diff itself, for instruction-file compliance plus anything that breaks (a wrong path, a broken link or reference) |
    | **M** | Logic changes confined to one module or feature, roughly under 300 changed lines of code | one `opus` agent for bugs and logic in the changed code (Agent 2) |
    | **L** | Any of: writes to the DB or a schema/migration change; secrets, auth or anything security-sensitive; published outputs or a contract (outbox documents, schemas, the public site's data path); the forecast model; several modules; or over roughly 300 changed lines of code | two: Agent 1 (`sonnet`, instruction-file compliance) and Agent 2 (`opus`, bugs and logic, reading the code around the change) |
 
@@ -79,47 +77,45 @@ Steps 1–3 are lookups. Do them yourself with `gh`; they need no agent.
    - **Agent 2** (`opus`): problems in the introduced code, read together with the code around it
      (callers, the modules it touches, workflow files): wrong logic, security holes, broken edge
      cases, and the failure paths: what happens when each external call or write it adds or
-     changes fails. Only issues inside the changed code. (A separate diff-only reviewer was
-     dropped on 2026-12-14: in an audit it found about 3 issues in 74 runs, nearly all also found
-     by this one.)
+     changes fails. Only issues inside the changed code.
 
    **High signal only.** Flag only:
-   - code that won't compile, parse or type-check (syntax or type errors, missing imports,
-     unresolved names);
-   - logic that gives wrong results for every input, not just some;
+   - logic that gives a wrong result, or a security hole, when you can name the input, state or
+     failed call that triggers it;
    - a clear instruction-file violation whose rule you can quote word for word;
-   - in non-code changes: a path, link or cross-reference that no longer resolves, or a test
-     that cannot pass.
+   - in non-code changes: a path, link or cross-reference that no longer resolves.
 
    **Never flag:**
    - style or quality opinions;
-   - problems that depend on particular inputs or state;
-   - suggestions or improvements;
-   - anything you are not sure is real.
+   - suggestions or improvements.
 
-   A false positive costs the reviewer more than a miss.
+   Say how sure you are of each issue, and include the ones you doubt: step 5 checks every issue
+   before anything is posted.
 
 5. **Validate** (only when step 4 found issues). Confirm with high confidence that each issue
-   is real, and drop every one that isn't.
-   - When one file read or one search settles it, check it yourself. Examples: the "undefined"
-     name really is undefined; the quoted rule is in scope for that file and really broken.
+   is real, and drop every one you can't confirm: a false positive costs the reviewer more than a
+   miss.
+   - When one file read or one search settles it, check it yourself. Examples: the input the issue
+     names can really reach that line; the quoted rule is in scope for that file and really broken.
    - Otherwise launch one validator per issue, in parallel. Give each the PR title and
      description plus the issue. Use `opus` for bugs and logic, and `sonnet` for
      instruction-file issues.
 
-6. **Report.** Print the confirmed issues, each with a one-line description. With none, print:
-   "No issues found. Checked for bugs and AGENTS.md / CLAUDE.md compliance." Without
+6. **Report.** Print the confirmed issues, each with a one-line description. With none, print
+   "No issues found." and what this tier checked: "Checked for bugs and AGENTS.md / CLAUDE.md
+   compliance." for tiers S and L and for a re-review, "Checked for bugs." for tier M. Without
    `--comment`, stop here.
 
 7. **Post** (with `--comment` only):
    1. Draft every comment first and check it for duplicates: one comment per issue.
    2. **No issues:** post a summary with `gh pr comment <n> --body-file <file>`.
-   3. **Issues found:** post one inline comment per issue on the head commit:
+   3. **Issues found:** post one inline comment per issue on the head commit. Write each body to a
+      file first: inside double quotes, the shell runs whatever is in backticks.
 
       ```bash
       gh api repos/<owner>/<repo>/pulls/<n>/comments \
         -f commit_id=<full head sha> -f path=<file> -F line=<line> -f side=RIGHT \
-        -f body="<comment>"
+        -F body=@<comment file>
       ```
 
       Then post the summary comment listing them.
