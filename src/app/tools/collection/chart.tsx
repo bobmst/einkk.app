@@ -1,6 +1,6 @@
 "use client";
-// The kit chart: for every level and part of its EXP, which kit the plan uses there. The same cells
-// show as marks or as percentages; the choice stays in this browser. On a wide screen the three
+// The kit chart: for every level and part of its EXP, how good each kit is there, the best at 100%.
+// The same cells show as marks or as percentages; the choice stays in this browser. On a wide screen the three
 // stages (0-4, 5-9, 10-14) are side by side, otherwise one shows at a time.
 import { memo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Box from "@mui/material/Box";
@@ -10,7 +10,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import {
-  CELL_EXP, DEFAULT_KITS, MATERIALS, marks, percents, type Amounts, type Cell, type Mark, type Request,
+  CELL_EXP, DEFAULT_KITS, MATERIALS, markOf, percents, type Cell, type Mark, type Request, type Scores,
 } from "@/lib/collection/plan";
 import { RULES } from "@/lib/collection/rules";
 import { viewStore } from "@/lib/collection/store";
@@ -18,15 +18,22 @@ import type { CollectionText } from "@/lib/collection/text";
 import Choice from "./choice";
 import { kitColor } from "./kit-colors";
 
-// drawn, not typed: fonts disagree on how big ○ ▲ × are
+// drawn, not typed: fonts disagree on how big ◎ ○ △ × are, and some fill the ◎
 const SHAPES: Record<Mark, ReactNode> = {
-  main: <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.5" />,
-  usable: <path d="M10 3.5 17 16H3z" fill="currentColor" />,
+  best: (
+    <g fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="10" cy="10" r="8.25" />
+      <circle cx="10" cy="10" r="3.75" />
+    </g>
+  ),
+  good: <circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2" />,
+  usable: <path d="M10 4 16.5 15.5h-13z" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />,
   avoid: <path d="m5.5 5.5 9 9m0-9-9 9" fill="none" stroke="currentColor" strokeWidth="1.75" />,
 };
 const Sign = ({ mark }: { mark: Mark }) => (
   <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden style={{ verticalAlign: "middle" }}>{SHAPES[mark]}</svg>
 );
+const LEGEND: Mark[] = ["best", "good", "usable", "avoid"];
 const STAGES = [0, 1, 2];
 // One style for the whole table and plain cells in it: 675 styled cells took a slow phone over 100 ms.
 const TABLE = [
@@ -43,7 +50,7 @@ const TABLE = [
         bgcolor: "color-mix(in srgb, var(--mui-palette-primary-main) 10%, var(--mui-palette-background-paper))",
       },
       "& td:first-of-type": { color: "text.primary", boxShadow: "inset 3px 0 var(--mui-palette-primary-main)" },
-      '& td[data-mark="main"]': { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main)", outlineOffset: "-2px" },
+      '& td[data-top="true"]': { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main)", outlineOffset: "-2px" },
       "&:focus-visible": { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main)" },
     },
   },
@@ -53,8 +60,8 @@ const WIDE = "@media (min-width: 1050px)";
 
 export default memo(function KitChart({ cells, now, request, current, note, c }: {
   cells: Cell[];
-  /** The shares at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
-  now: Amounts | null;
+  /** The scores at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
+  now: Scores | null;
   request: Request;
   /** Whether the request is what the fields say now: only then is the item's own cell marked. */
   current: boolean;
@@ -91,7 +98,7 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between", minHeight: 44, my: 0.5 }}>
         <Box>
           <Typography variant="muted" component="div" sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
-            {view === "percent" ? c.shares : (["main", "usable", "avoid"] as Mark[]).map((m) => (
+            {view === "percent" ? c.efficiency : LEGEND.map((m) => (
               <span key={m}><Sign mark={m} /> {c.marks[m]}</span>
             ))}
           </Typography>
@@ -131,19 +138,24 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
                     const cell = cells[lv * perLevel + part] as Cell | undefined;      // none past the target
                     const from = part * CELL_EXP[item], to = from + CELL_EXP[item];
                     const mine = current && lv === level && start.exp >= from && start.exp < to;
-                    const shares = mine && now ? now : cell?.shares;
-                    const pct = shares && percents(shares), mark = pct && marks(pct);
+                    const scores = mine && now ? now : cell?.scores;
+                    const pct = scores && percents(scores);
                     return (
                       <tr key={part} ref={mine ? here : undefined} tabIndex={mine ? -1 : undefined}
                           aria-current={mine || undefined}>
                         {part === 0 && <th scope="rowgroup" rowSpan={perLevel}>{lv}</th>}
                         <td>{from}–{to}</td>
-                        {MATERIALS.map((m) => (!pct || !mark ? <td key={m}>—</td> : (
-                          <td key={m} aria-label={`${m}: ${c.marks[mark[m]]}, ${pct[m]}%`} data-mark={mark[m]}
-                              className={mark[m] === "avoid" ? undefined : m}>
-                            {view === "icons" ? <Sign mark={mark[m]} /> : `${pct[m]}%`}
-                          </td>
-                        )))}
+                        {MATERIALS.map((m) => {
+                          const x = pct?.[m] ?? null;                 // null: past the target, or no such kits
+                          if (x === null) return <td key={m}>—</td>;
+                          const mark = markOf(x);
+                          return (
+                            <td key={m} aria-label={`${m}: ${c.marks[mark]}, ${x}%`} data-mark={mark}
+                                data-top={x === 100} className={mark === "avoid" ? undefined : m}>
+                              {view === "icons" ? <Sign mark={mark} /> : `${x}%`}
+                            </td>
+                          );
+                        })}
                       </tr>
                     );
                   })}

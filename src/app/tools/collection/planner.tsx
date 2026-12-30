@@ -2,7 +2,7 @@
 // The collection upgrade page (/tools/collection): which kit to use now, what the stock is good for,
 // buttons to record each result, and the kit chart. All of it is worked out here in the browser
 // (src/lib/collection); the page makes no request, and what the player types stays in this browser.
-import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useId, useMemo, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -13,7 +13,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Undo from "@mui/icons-material/Undo";
-import { MATERIALS, R_FIRST, hasUse, record, type Material, type Request } from "@/lib/collection/plan";
+import { MATERIALS, R_FIRST, hasUse, record, topKits, type Material, type Request } from "@/lib/collection/plan";
 import { ITEMS, MAX_LEVEL, TARGETS } from "@/lib/collection/rules";
 import { MAX_KITS, formStore, maxExp, read, type Field, type Form } from "@/lib/collection/store";
 import { collectionText } from "@/lib/collection/text";
@@ -59,6 +59,7 @@ export default function CollectionPlanner({ first }: { first: Answer }) {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, langStore.server);
   const form = useSyncExternalStore(formStore.subscribe, formStore.get, formStore.server);
   const [past, setPast] = useState<Form[]>([]);          // the forms before each recorded result
+  const [chosen, setChosen] = useState<Material | null>(null);     // of several best kits, the one used
   const [said, setSaid] = useState("");                  // for screen readers, after recording
   const t = text(lang), c = collectionText(lang);
   const n = (x: number, digits = 0) => x.toLocaleString(LOCALES[lang], { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -81,8 +82,9 @@ export default function CollectionPlanner({ first }: { first: Answer }) {
   const error = (field: Field, message: string) => (wrong?.has(field) ? message : null);
 
   const ok = request !== null && plan.state === "ok";
-  // the plan's largest share; of kits that are equally good here, the lower rarity
-  const kit: Material | null = ok ? MATERIALS.reduce((a, b) => (plan.now[b] > plan.now[a] + 1e-9 ? b : a)) : null;
+  // every kit that is the best here; the player says which of them they used, the plan's own at first
+  const best = ok ? topKits(plan.now) : [];
+  const kit = ok ? best.find((m) => m === chosen) ?? plan.kit : null;
   const anyKits = MATERIALS.some((m) => shown.kits[m] > 0);
   const headline = !request ? c.invalid
     : plan.state === "done" ? c.done
@@ -156,7 +158,13 @@ export default function CollectionPlanner({ first }: { first: Answer }) {
                     <Typography variant="note" component="h2">{c.now}</Typography>
                     <Typography variant="h1" component="p" data-testid="use-now"
                                 sx={{ fontSize: headline ? { xs: 22, md: 26 } : { xs: 26, md: 32 }, lineHeight: 1.3 }}>
-                      {kit ? <>{c.use[0]}<Box component="span" sx={kitColor(kit)}>{kit}</Box>{c.use[1]}</> : headline}
+                      {headline ?? <>
+                        {c.use[0]}
+                        {best.map((m, i) => (
+                          <Fragment key={m}>{i > 0 && " / "}<Box component="span" sx={kitColor(m)}>{m}</Box></Fragment>
+                        ))}
+                        {c.use[1]}
+                      </>}
                     </Typography>
                   </Box>
                   {request && plan.state !== "done" && (
@@ -189,7 +197,12 @@ export default function CollectionPlanner({ first }: { first: Answer }) {
                 </Stack>
                 <Box>
                   <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                    <Typography variant="subtitle2" component="h3">{c.record}</Typography>
+                    <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", mb: best.length > 1 ? 1 : 0 }}>
+                      <Typography variant="subtitle2" component="h3">{c.record}</Typography>
+                      {kit && best.length > 1 && (
+                        <Choice label={c.used} value={kit} onChange={setChosen} options={best.map((m) => ({ value: m, label: m }))} />
+                      )}
+                    </Stack>
                     <Button startIcon={<Undo />} disabled={!past.length} onClick={undo} sx={{ minHeight: 44 }}>{c.undo}</Button>
                   </Stack>
                   <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
