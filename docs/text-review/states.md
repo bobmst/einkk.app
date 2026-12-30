@@ -10,7 +10,7 @@ renders in every language and in light and dark (see "Preview" below).
 
 ## On every page
 
-Header and footer, in every state: `tagline`, `language`, `theme`, the footer links `bossArt`,
+Header and footer, in every state: `tagline`, `navRaid`, `navCollection`, `language`, `theme`, the footer links `bossArt`,
 `ikkenLink`, `krFinalsLink`, `feedback`, and `notice`. `yourServer` is the server tabs' label
 for screen readers, present whenever a season is shown.
 
@@ -41,6 +41,26 @@ for screen readers, present whenever a season is shown.
 | `settled-jp` | Settled, JP. | `reportFinal` (narrow screens), `finalsTitle`, `finalsJp`, `finalsForecast`, `finalsError` (outside), curve keys |
 | `settled-no-results` | Settled, no results from this server. | `reportFinal` (narrow screens), `finalsTitle`, `finalsNone` |
 | `ended` | After the final-results window (`closed`): no forms. | `states.closed`, finals keys as `settled-confirmed` |
+
+## The collection page (`/tools/collection`)
+
+Its keys are in `src/lib/collection/text.ts` and its code in `src/app/tools/collection/`. The header is the shared
+one, with `title` for the tagline; the home page's footer isn't on it. Always shown: `item`, `level`, `exp`,
+`target`, `kits`, `now`, `count`, `chance`, `usage`, `record`, `normal`, `super`, `undo`, `table`, `icons`,
+`percent`, `methods`.
+
+| State | When (code path) | Keys shown |
+|---|---|---|
+| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for the sample stock. | `noKits`, `sample`, `rFirst`, `marks`, `goTo` |
+| `collection-plan` | A stock and an unfinished item. | `use`, `items`, `about`, `marks`, `goTo` |
+| `collection-percent` | The same, the chart in percent. | as above, `shares` instead of `marks` |
+| `collection-target-10` | A target below 15: `count` and `chance` name it; the chart shows — past it. | `rFirst` (SR item below level 5) |
+| `collection-r-item` | An R item: two rows a level. | as `collection-plan` |
+| `collection-few-kits` | Some kits, but under 10 of each. | `needTen`, `sample` |
+| `collection-done` | The level is at or past the target. | `done` |
+| `collection-invalid` | A field out of range (`wrong`): the chart keeps the last valid input. | `invalid`, `range`, `steps`, `lastInput` |
+
+`recorded` is for screen readers only, after a result is recorded.
 
 ## Keys reached by using the page
 

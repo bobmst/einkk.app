@@ -77,6 +77,14 @@ All API routes are served by the Worker under `/api/*` (`worker/`). Responses ar
 - **Inbox schema:** the D1 table lives in `migrations/`. Apply new migrations with `npx wrangler d1 migrations apply einkk-inbox --remote`.
 - **Secrets:** the Worker needs `TURNSTILE_SECRET` and `RATE_KEY_SALT`, set as Worker secrets (Production only).
 
+## Player tools worked out in the browser
+
+`/tools/collection` (which Maintenance Kit to use on a Collection Item) is a static page that asks the Worker and
+the engine for nothing. The rules, the solver and the odds are in `src/lib/collection/` and run in the player's
+browser, in a Web Worker so that a slow phone stays responsive. What the player types stays in localStorage. When the
+game changes a rate, `src/lib/collection/rules.ts` is the one place to change. The solver is SHIKI1255's (MIT):
+`src/lib/collection/solver/README.md`.
+
 ## Hosting (free tiers)
 
 | Piece | Where |

@@ -21,7 +21,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `contracts/` is the boundary with the engine. Change it only through a pull request, bump `schema_version`
   by semver (`contracts/README.md`), and keep every example valid.
 - Player-facing text is in the season survey's five languages (English, 日本語, 한국어, 简体中文,
-  繁體中文) plus Español, all in `src/lib/i18n.ts`. Damage is in 0.1B (1e8) units unless a field says
+  繁體中文) plus Español, in `src/lib/i18n.ts`; the collection page's own text is in
+  `src/lib/collection/text.ts`, so the home page doesn't carry it. Damage is in 0.1B (1e8) units unless a field says
   otherwise; the page shows it as 亿/億/억, or as billions to three decimals in English and Spanish.
 - **New pull requests get a review.** Right after opening a PR, run the `pr-review` skill on it with
   `--comment` (`.claude/skills/pr-review/SKILL.md`), except for a trivially correct change (a typo, a

@@ -25,6 +25,24 @@ Sources (checked 2026-11-16):
 Korean particles change with the word: 딜량 ends in a consonant, so 딜량을 / 딜량이 / 딜량은 /
 딜량과 / 딜량으로 (not 를 / 가 / 는 / 와 / 로 as after 데미지).
 
+## Collection items (`src/lib/collection/text.ts`)
+
+Checked 2026-12-30. JP: [Famitsu](https://www.famitsu.com/article/202405/6561). KR and 简体:
+[GameMeca](https://trees.gamemeca.com/view.php?gid=1782472). "—" in Source: no source could be read; to be
+checked against the game's own screen.
+
+| Concept | 日本語 | Source | 한국어 | Source | 简体 / 繁體 | English |
+|---|---|---|---|---|---|---|
+| Collection item | コレクション | Famitsu | 소장품 | GameMeca | 收藏品 (GameMeca) | Collection Item |
+| Kit | お手入れキット | — | 관리 키트 | GameMeca (초심자용 / 중급자용 / 상급자용) | 保养工具 / 保養工具 (players) | Maintenance Kit |
+| Level | 段階 | Famitsu | 단계 | GameMeca | 等级 / 等級 (GameMeca: 阶段) | Phase |
+| EXP | 経験値 | Famitsu | 경험치 | GameMeca | 经验 / 經驗 | EXP |
+| Super success | 大成功 | Famitsu | 대성공 | GameMeca | 大成功 (GameMeca) | Super Success |
+| Any other result | 通常 | — | 관리 완료 | GameMeca | 普通 | Normal |
+
+English follows [Prydwen](https://www.prydwen.gg/nikke/guides/collection-dolls) and
+[nikke.gg](https://nikke.gg/collection/), as quoted in search results. Kits go by their rarity (R / SR / SSR) in every language. The game has no Spanish; the Spanish words are ours.
+
 ## Rules for translators (people or models)
 
 - Give a model this table as "A → B" pairs only. Explanations in the prompt end up in the
