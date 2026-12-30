@@ -53,7 +53,8 @@ one, with `title` for the tagline; the home page's footer isn't on it. Always sh
 |---|---|---|
 | `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for the sample stock. | `noKits`, `sample`, `rFirst`, `marks`, `goTo` |
 | `collection-plan` | A stock and an unfinished item. | `use`, `items`, `about`, `marks`, `goTo` |
-| `collection-percent` | The same, the chart in percent. | as above, `shares` instead of `marks` |
+| `collection-percent` | The same, the chart in percent. | as above, `efficiency` instead of `marks` |
+| `collection-two-best` | Two kits score 100% at this EXP: both are named and framed, and the player picks the one used. No SSR kits: that column shows —. | as `collection-plan`, `used` |
 | `collection-target-10` | A target below 15: `count` and `chance` name it; the chart shows — past it. | `rFirst` (SR item below level 5) |
 | `collection-r-item` | An R item: two rows a level. | as `collection-plan` |
 | `collection-few-kits` | Some kits, but under 10 of each. | `needTen`, `sample` |

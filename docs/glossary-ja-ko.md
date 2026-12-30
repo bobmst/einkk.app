@@ -38,6 +38,8 @@ checked against the game's own screen.
 | Level | 段階 | Famitsu | 단계 | GameMeca | 等级 / 等級 (GameMeca: 阶段) | Phase |
 | EXP | 経験値 | Famitsu | 경험치 | GameMeca | 经验 / 經驗 | EXP |
 | Super success | 大成功 | Famitsu | 대성공 | GameMeca | 大成功 (GameMeca) | Super Success |
+| The chart's marks ◎ ○ △ × | 最適 / 良い / 可 / 非推奨 | ours | 최고 / 좋음 / 가능 / 비추천 | ours | 最好 / 好 / 可用 / 不建议 (繁: 不建議) | Best / Good / OK / Avoid |
+| The chart's percentage | 効率 | ours | 효율 | ours | 效率 | Efficiency |
 | Any other result | 通常 | — | 관리 완료 | GameMeca | 普通 | Normal |
 
 English follows [Prydwen](https://www.prydwen.gg/nikke/guides/collection-dolls) and
