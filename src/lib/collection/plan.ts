@@ -25,24 +25,22 @@ export interface Request {
  */
 export const DEFAULT_KITS: Amounts = { R: 300, SR: 70, SSR: 40 };
 
-/** Whole percentages that add up to 100: rounded down, then the largest remainders get the rest. */
-export function percents(shares: Amounts): Amounts {
-  const raw = MATERIALS.map((m) => shares[m] * 100);
-  const whole = raw.map((x) => Math.floor(x + 1e-9));
-  const order = [0, 1, 2].sort((a, b) => (raw[b] - whole[b]) - (raw[a] - whole[a]));
-  for (let short = 100 - whole.reduce((a, b) => a + b, 0), i = 0; short > 0; short--, i++) whole[order[i]]++;
-  return amounts((_, i) => whole[i]);
-}
+/** How well each kit does its job somewhere, 1 for the best (see `scoresOf`); null for a kit with fewer than 10 left. */
+export type Scores = Record<Material, number | null>;
 
-/** From this percentage up a kit that isn't the cell's main one is still usable. The only threshold for the marks. */
-export const USABLE_FROM = 5;
-export type Mark = "main" | "usable" | "avoid";
-/** The marks of a cell, from its percentages: the highest is the main kit (so are ties with it). */
-export const marks = (pct: Amounts): Record<Material, Mark> => {
-  const top = Math.max(...MATERIALS.map((m) => pct[m]));
-  const mark = (x: number): Mark => (x === top ? "main" : x >= USABLE_FROM ? "usable" : "avoid");
-  return { R: mark(pct.R), SR: mark(pct.SR), SSR: mark(pct.SSR) };
-};
+/** The marks' lowest percentages; below the last one a kit isn't advised. The only place they are set. */
+export const MARKS = { best: 97, good: 90, usable: 75 } as const;
+export type Mark = keyof typeof MARKS | "avoid";
+export const markOf = (pct: number): Mark =>
+  pct >= MARKS.best ? "best" : pct >= MARKS.good ? "good" : pct >= MARKS.usable ? "usable" : "avoid";
+
+/** Whole percentages, as shown; the marks are read off these, so the two views never disagree. */
+export const percents = (scores: Scores): Scores =>
+  each((m) => (scores[m] === null ? null : Math.round(scores[m] * 100)));
+/** The kits that share the highest percentage, always 100. */
+export const topKits = (scores: Scores): Material[] => MATERIALS.filter((m) => percents(scores)[m] === 100);
+
+const each = (get: (m: Material, k: number) => number | null): Scores => ({ R: get("R", 0), SR: get("SR", 1), SSR: get("SSR", 2) });
 
 const oracles = Object.fromEntries(ITEMS.map((i) => [i, createOracle(RULES[i])])) as
   Record<Item, ReturnType<typeof createOracle>>;
@@ -90,8 +88,10 @@ export interface Plan {
   state: "done" | "no-kits" | "ok";
   /** Items this stock finishes on average: this one, then others from level 0. Below 1, it is short for this one. */
   count: number;
-  /** What to use now: each kit's share. One kit at 1, unless the best plan mixes several here. */
-  now: Amounts;
+  /** What to use now; null when there is nothing to plan. */
+  kit: Material | null;
+  /** How the kits compare at the item's exact EXP. Several can be the best (`topKits`); `kit` is one of them. */
+  now: Scores;
   /** Kits this item takes on average, start to target. */
   kitsForThis: Amounts;
   /** Chance that this stock finishes one item, 0 to 1 (about: see `finishChance`). */
@@ -99,10 +99,11 @@ export interface Plan {
 }
 
 const NONE: Amounts = { R: 0, SR: 0, SSR: 0 };
+const NO_SCORES: Scores = { R: null, SR: null, SSR: null };
 
 /** What to use now and what the stock is good for. */
 export const plan = (request: Request): Plan => work(request).plan;
-/** The table alone (see `tableOf`). */
+/** The table alone (see `scoresOf` and `tableOf`). */
 export const table = (request: Request): Cell[] => work(request).table;
 
 export interface Work { plan: Plan; table: Cell[] }
@@ -112,20 +113,23 @@ export function work(request: Request): Work {
   const { item, start, target, kits } = request;
   if (start.level < target && hasUse(kits)) {
     const { solution, count } = solve(request);
-    return { plan: planOf(request, solution, count), table: tableOf(item, target, solution) };
+    return { plan: planOf(request, solution, count), table: tableOf(item, scoresOf(request, solution)) };
   }
   // nothing to plan: the table is for items from level 0, with this stock or the default one
-  const { solution } = solve({ item, target, start: { level: 0, exp: 0 }, kits: hasUse(kits) ? kits : DEFAULT_KITS });
+  const other: Request = { item, target, start: { level: 0, exp: 0 }, kits: hasUse(kits) ? kits : DEFAULT_KITS };
   const done = start.level >= target;
   return {
-    plan: { state: done ? "done" : "no-kits", count: 0, now: { ...NONE }, kitsForThis: { ...NONE }, chance: done ? 1 : 0 },
-    table: tableOf(item, target, solution),
+    plan: { state: done ? "done" : "no-kits", count: 0, kit: null, now: { ...NO_SCORES }, kitsForThis: { ...NONE }, chance: done ? 1 : 0 },
+    table: tableOf(item, scoresOf(other, solve(other).solution)),
   };
 }
 
 function planOf(request: Request, solution: Solution, count: number): Plan {
   return {
-    state: "ok", count, now: solution.probabilities,
+    state: "ok", count,
+    // the best plan can mix kits here: then they are equally good, and this is the one it uses most
+    kit: MATERIALS.reduce((a, b) => (solution.probabilities[b] > solution.probabilities[a] + 1e-9 ? b : a)),
+    now: scoresOf(request, solution)[oracles[request.item].index(request.start)],
     kitsForThis: amounts((m) => solution.startUsage[m] * KITS_PER_USE),
     chance: finishChance(request, solution),
   };
@@ -198,56 +202,56 @@ export interface Cell {
   /** The cell covers EXP from `from` up to, not including, `to`. */
   from: number;
   to: number;
-  shares: Amounts;
+  scores: Scores;
 }
 
 /** EXP one cell of the table covers: an SR item's level is three cells, an R item's (1,000 EXP) is two. */
 export const CELL_EXP: Record<Item, number> = { SR: 1000, R: 500 };
 
 /**
- * The table: for each level and part of its EXP, how much of the upgrades there go to each kit.
+ * How good each kit is in every state (level and EXP), the best at 1.
  *
- * It reads the same solution as `plan`, so the cell the item is in agrees with what to use now. That plan
- * mixes a few policies (a policy names one kit for every level and EXP). For a policy, v(s) is the
- * chance that an item taken from level 0 passes through state s, and every pass is one upgrade. A cell
- * holds the states 100 EXP apart, 10 of them for an SR item and 5 for an R item:
+ * The solver's plan comes with a price for each kit: what one upgrade with it is worth to this stock.
+ * V(s) is the least expected price of taking an item from state s to the target. One upgrade with a
+ * kit brings V down, on average, and costs the kit's price:
  *
- *   share(kit) = sum of weight x v(s), over policies and the cell's states where the policy uses the kit,
- *                divided by the same sum over all its states
+ *   score(kit, s) = (V(s) - expected V after the upgrade) / price(kit)
  *
- * So 60% means that 60% of the upgrades made in this cell, over the whole plan, use that kit, and a
- * state most items skip counts for little. In a cell no item reaches (a super success is certain
- * before it) every state counts the same instead.
+ * The best kit gets back exactly its price, so it scores 1, and no kit scores more (that is what makes
+ * V the least). 0.8 means 80% of the kit's worth is put to use here and the rest is wasted.
+ * A kit with fewer than 10 left has no price, and no score.
  */
-function tableOf(item: Item, target: Target, solution: Solution): Cell[] {
-  const rules = RULES[item], perLevel = steps(item), perCell = CELL_EXP[item] / rules.exp_step;
+function scoresOf({ item, target, kits }: Request, { prices }: Solution): Scores[] {
+  const rules = RULES[item], perLevel = steps(item), oracle = oracles[item];
   const { normalTransition, successTransition } = transitions(rules);
-  const states = target * perLevel, cells = states / perCell;
-  const passes = MATERIALS.map(() => new Float64Array(cells));
-  const plain = MATERIALS.map(() => new Float64Array(cells));
-  for (const { weight, policy: { actions } } of solution.mix) {
-    const visit = new Float64Array(states);
-    visit[0] = 1;
-    for (let i = 0; i < states; i++) {
-      const kit = actions[i], cell = Math.floor(i / perCell);
-      plain[kit][cell] += weight;
-      if (!visit[i]) continue;
-      passes[kit][cell] += weight * visit[i];
-      const s = { level: Math.floor(i / perLevel), exp: (i % perLevel) * rules.exp_step };
-      const p = rules.materials[MATERIALS[kit]].success_rates[s.level];
-      const a = normalTransition(s, MATERIALS[kit], target), b = successTransition(s, target);
-      if (a) visit[a.level * perLevel + a.exp / rules.exp_step] += (1 - p) * visit[i];
-      if (b) visit[b.level * perLevel + b.exp / rules.exp_step] += p * visit[i];
-    }
-  }
-  return Array.from({ length: cells }, (_, c) => {
-    const sum = passes.reduce((s, x) => s + x[c], 0);
-    const from = sum > 0 ? passes : plain;
-    const total = from.reduce((s, x) => s + x[c], 0);
-    const exp = (c * CELL_EXP[item]) % rules.exp_per_level;
+  const allowed = [0, 1, 2].filter((k) => kits[MATERIALS[k]] >= KITS_PER_USE);
+  const { values } = oracle.build(target, 0, allowed, prices, allowed);
+  const V = (s: State | null) => (s ? values[oracle.index(s)] : 0);
+  return Array.from(values, (v, i) => {
+    const s = { level: Math.floor(i / perLevel), exp: (i % perLevel) * rules.exp_step };
+    const big = V(successTransition(s, target));
+    return each((m, k) => {
+      if (!allowed.includes(k)) return null;
+      const p = rules.materials[m].success_rates[s.level];
+      return (v - p * big - (1 - p) * V(normalTransition(s, m, target))) / prices[k];
+    });
+  });
+}
+
+/**
+ * The table: a cell's score is the mean over its states, 100 EXP apart (10 for an SR item, 5 for an R
+ * item), then divided by the cell's highest, so the best kit of every cell is at 1. It reads the same
+ * prices as `plan`.
+ */
+function tableOf(item: Item, scores: Scores[]): Cell[] {
+  const rules = RULES[item], width = CELL_EXP[item], perCell = width / rules.exp_step;
+  return Array.from({ length: scores.length / perCell }, (_, c) => {
+    const states = scores.slice(c * perCell, (c + 1) * perCell);
+    const mean = MATERIALS.map((m) => states.reduce((sum, s) => sum + (s[m] ?? 0), 0) / perCell);
+    const top = Math.max(...mean), from = (c * width) % rules.exp_per_level;
     return {
-      level: Math.floor((c * CELL_EXP[item]) / rules.exp_per_level), from: exp, to: exp + CELL_EXP[item],
-      shares: amounts((_, k) => from[k][c] / total),
+      level: Math.floor((c * width) / rules.exp_per_level), from, to: from + width,
+      scores: each((m, k) => (states[0][m] === null ? null : mean[k] / top)),
     };
   });
 }

@@ -2,14 +2,18 @@
 // scipy's linear programming (the "LP" values, 2026-12-30), and the averages players publish.
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_KITS, MATERIALS, R_FIRST, USABLE_FROM, marks, percents, plan, record, table, work, type Request,
+  DEFAULT_KITS, MARKS, MATERIALS, R_FIRST, markOf, percents, plan, record, table, topKits, work, type Request,
 } from "./plan";
+import LP from "./lp-scores.json";
 import { ITEMS, MAX_LEVEL, RULES, TARGETS, type Item, type Target } from "./rules";
 
 const kits = (R: number, SR: number, SSR: number) => ({ R, SR, SSR });
 const ask = (item: Item, level: number, exp: number, target: Target, k: Request["kits"]): Request =>
   ({ item, start: { level, exp }, target, kits: k });
 const total = (a: Request["kits"]) => a.R + a.SR + a.SSR;
+
+/** level, EXP from, then R, SR, SSR; null for a kit the stock hasn't got. Written by lp_check.py --scores --json. */
+const LP_TABLES = LP as { item: Item; target: Target; stock: string; cells: number[][] }[];
 
 describe("rules", () => {
   it.each(ITEMS)("%s has a rate for every level, between 0 and 1", (item) => {
@@ -30,7 +34,7 @@ describe("average use, one kit only, 0 to 15", () => {
   ] as const)("%s item with %s kits: %f", (item, kit, uses) => {
     const p = plan(ask(item, 0, 0, 15, { ...kits(0, 0, 0), [kit]: 5000 }));
     expect(p.kitsForThis[kit] / 10).toBeCloseTo(uses, 2);
-    expect(p.now[kit]).toBeCloseTo(1, 9);
+    expect(p.kit).toBe(kit);
     expect(p.count).toBeCloseTo(500 / uses, 0);
   });
 
@@ -102,8 +106,10 @@ describe("the edges", () => {
 
   it("a kit below 10 is never advised", () => {
     const w = work(ask("SR", 11, 0, 15, kits(500, 9, 9)));
-    expect(w.plan.now).toEqual(kits(1, 0, 0));
-    expect(w.table.every((c) => c.shares.R === 1)).toBe(true);
+    expect(w.plan.kit).toBe("R");
+    for (const x of [w.plan.now, ...w.table.map((c) => c.scores)]) {
+      expect(percents(x)).toEqual({ R: 100, SR: null, SSR: null });
+    }
   });
 
   it.each(ITEMS)("%s item: every start, target and kind of stock gives a plan that fits the stock", (item) => {
@@ -114,11 +120,12 @@ describe("the edges", () => {
         const w = work(ask(item, level, exp, target, k));
         expect(w.plan.state).toBe("ok");
         expect(w.plan.count).toBeGreaterThan(0);
-        expect(total(w.plan.now)).toBeCloseTo(1, 6);
+        expect(topKits(w.plan.now)).toContain(w.plan.kit);
         expect(w.plan.chance).toBeGreaterThanOrEqual(0);
         expect(w.plan.chance).toBeLessThanOrEqual(1);
         for (const m of MATERIALS) {
-          if (k[m] < 10) expect(w.plan.now[m]).toBe(0);
+          if (k[m] < 10) expect(w.plan.now[m]).toBeNull();
+          else expect(w.plan.now[m]).toBeLessThanOrEqual(1 + 1e-6);
           if (w.plan.count >= 1) expect(w.plan.kitsForThis[m]).toBeLessThanOrEqual(k[m] * (1 + 1e-6));
         }
       }
@@ -156,38 +163,53 @@ describe("the chance to finish this one", () => {
 });
 
 describe("the table", () => {
-  it.each([["SR", 3, 1000], ["R", 2, 500]] as const)("%s item: %i cells a level, shares of 1", (item, cells, exp) => {
-    for (const target of TARGETS) {
-      const t = table(ask(item, 0, 0, target, DEFAULT_KITS));
+  const rows = (item: Item, target: Target, k: Request["kits"]) => table(ask(item, 0, 0, target, k)).map((c) => percents(c.scores));
+
+  // from lp_check.py --scores: the kits' prices are the LP's own dual values, the rest is worked out there
+  it.each(LP_TABLES)("$item item to $target with $stock: the linear program's scores", ({ item, target, stock, cells }) => {
+    const [R, SR, SSR] = stock.split("/").map(Number);
+    const t = table(ask(item, 0, 0, target, kits(R, SR, SSR)));
+    for (const [level, from, ...want] of cells) {
+      const cell = t.find((c) => c.level === level && c.from === from)!;
+      MATERIALS.forEach((m, k) => {
+        if (want[k] === null) expect(cell.scores[m]).toBeNull();
+        else expect(cell.scores[m]).toBeCloseTo(want[k], 4);
+      });
+    }
+  });
+
+  it.each([["SR", 3, 1000], ["R", 2, 500]] as const)("%s item: %i cells a level, the best at 1 and none above", (item, cells, exp) => {
+    for (const target of TARGETS) for (const k of [DEFAULT_KITS, kits(0, 40, 20), kits(500, 500, 500), kits(4000, 400, 150)]) {
+      const t = table(ask(item, 0, 0, target, k));
       expect(t).toHaveLength(target * cells);
       expect(t[1]).toMatchObject({ level: 0, from: exp, to: exp * 2 });
       for (const c of t) {
-        expect(total(c.shares)).toBeCloseTo(1, 9);
-        expect(total(percents(c.shares))).toBe(100);
+        expect(Math.max(...MATERIALS.map((m) => c.scores[m] ?? 0))).toBeCloseTo(1, 9);
+        for (const m of MATERIALS) expect(c.scores[m] === null).toBe(k[m] < 10);
+        expect(topKits(c.scores).length).toBeGreaterThan(0);
       }
     }
   });
 
-  it("agrees with what to use now in the item's own cell", () => {
-    for (const level of [0, 4, 9, 14]) {
-      const w = work(ask("SR", level, 0, 15, kits(6000, 2000, 1000)));
-      const best = MATERIALS.find((m) => w.plan.now[m] > 0.5)!;
-      expect(marks(percents(w.table[level * 3].shares))[best]).toBe("main");
+  it("scores the kits a plan mixes at 1, at the item's exact EXP", () => {
+    // in every state, with this stock's prices: the best is exactly 1, before any rounding
+    for (const item of ITEMS) for (let level = 0; level < 15; level++) for (let exp = 0; exp < RULES[item].exp_per_level; exp += 300) {
+      const now = plan(ask(item, level, exp, 15, kits(500, 300, 100))).now;
+      expect(Math.max(...MATERIALS.map((m) => now[m]!))).toBeCloseTo(1, 6);
     }
+  }, 60_000);
+
+  it("leaves out a kit the player has fewer than 10 of", () => {
+    expect(rows("SR", 15, kits(300, 70, 9)).every((r) => r.SSR === null && r.R !== null)).toBe(true);
+    expect(rows("SR", 5, kits(0, 0, 100)).every((r) => r.SSR === 100 && r.R === null)).toBe(true);
   });
 
-  it("follows the player's stock", () => {
-    const ssr = table(ask("SR", 0, 0, 15, kits(0, 0, 100)));
-    expect(ssr.every((c) => c.shares.SSR === 1)).toBe(true);
-  });
-
-  it("turns shares into whole percentages and marks", () => {
-    expect(percents(kits(1 / 3, 1 / 3, 1 / 3))).toEqual(kits(34, 33, 33));
-    expect(percents(kits(0.596, 0.404, 0))).toEqual(kits(60, 40, 0));
-    expect(marks(kits(60, 40, 0))).toEqual({ R: "main", SR: "usable", SSR: "avoid" });
-    expect(marks(kits(50, 50, 0))).toEqual({ R: "main", SR: "main", SSR: "avoid" });
-    expect(marks(kits(100 - USABLE_FROM + 1, USABLE_FROM - 1, 0)).SR).toBe("avoid");
-    expect(marks(kits(100 - USABLE_FROM, USABLE_FROM, 0)).SR).toBe("usable");
+  it("reads the marks off the whole percentages", () => {
+    expect([100, MARKS.best, MARKS.best - 1, MARKS.good, MARKS.good - 1, MARKS.usable, MARKS.usable - 1, 0].map(markOf))
+      .toEqual(["best", "best", "good", "good", "usable", "usable", "avoid", "avoid"]);
+    // 96.5% shows as 97%, so its mark is 97%'s
+    expect(percents({ R: 1, SR: 0.965, SSR: null })).toEqual({ R: 100, SR: 97, SSR: null });
+    expect(topKits({ R: 0.996, SR: 1, SSR: 0.99 })).toEqual(["R", "SR"]);
   });
 });
 
