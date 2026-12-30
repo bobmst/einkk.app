@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Validator } from "@cfworker/json-schema";
 import { describe, expect, it } from "vitest";
+import { collectionText } from "@/lib/collection/text";
 import { text } from "@/lib/i18n";
 import { STATES } from "./states";
 
@@ -48,7 +49,7 @@ describe.each(STATES.map((s) => [s.id, s] as const))("%s", (id, state) => {
   });
 
   it("lists only keys the text has", () => {
-    const t = text("en") as unknown as Record<string, unknown>;
+    const t = { ...text("en"), collection: collectionText("en") } as unknown as Record<string, unknown>;
     for (const key of state.keys) {
       const [top, sub] = key.split(".");
       expect(t[top], key).toBeDefined();

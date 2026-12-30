@@ -1,7 +1,7 @@
 "use client";
 // One state of the page from its fixture (src/preview/states.ts), in one language and theme:
-// /states/view?s=<state>&lang=<lang>&theme=light|dark[&post=<error code>]. The real dashboard
-// renders it; only /api/* is answered by src/preview/fake-api.ts. A page only in the
+// /states/view?s=<state>&lang=<lang>&theme=light|dark[&post=<error code>]. The real dashboard (or
+// collection page) renders it; only /api/* is answered by src/preview/fake-api.ts. A page only in the
 // STATE_PREVIEW build (next.config.ts: local and uat), never in production.
 import { useEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
@@ -10,6 +10,8 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useColorScheme } from "@mui/material/styles";
+import { work } from "@/lib/collection/plan";
+import { DEFAULT_REQUEST, formStore, viewStore } from "@/lib/collection/store";
 import { LANGS, langStore, serverStore, type Lang } from "@/lib/i18n";
 import { lastReport } from "@/lib/last-report";
 import { saveSnapshot } from "@/lib/snapshot";
@@ -18,6 +20,7 @@ import { ORDER, THEMES, cellKey, readMarks, setMark, viewHref, type Cell, type M
 import { stateById, type PreviewState } from "@/preview/states";
 import { isolateStorage } from "@/preview/storage";
 import Dashboard from "../../dashboard";
+import CollectionPlanner from "../../tools/collection/planner";
 
 // before the page or its providers read anything: a fixture never reaches the site's own storage
 isolateStorage();
@@ -62,7 +65,7 @@ function Bar({ cell, state }: { cell: Cell; state: PreviewState }) {
 
 export default function StateView() {
   const { setMode } = useColorScheme();
-  const [shown, setShown] = useState<{ cell: Cell; state: PreviewState } | "missing" | null>(null);
+  const [shown, setShown] = useState<{ cell: Cell; state: PreviewState; collection: boolean } | "missing" | null>(null);
   const once = useRef(false);
 
   // Everything the page reads at its first render is set before it mounts: the language,
@@ -87,6 +90,10 @@ export default function StateView() {
     } catch {}
     if (fixture.snapshot) saveSnapshot(fixture.snapshot.data, Date.now() - fixture.snapshot.ageMs);
     if (fixture.lastReport) lastReport.set(fixture.lastReport.season, fixture.lastReport.server, fixture.lastReport.score);
+    if (fixture.collection) {
+      formStore.set(fixture.collection.form);
+      viewStore.set(fixture.collection.view);
+    }
     langStore.set(lang);
     serverStore.set(state.server);
     setMode(theme);
@@ -95,7 +102,7 @@ export default function StateView() {
     if (fixture.search && !q.has(fixture.search.split("=")[0])) {
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}&${fixture.search}`);
     }
-    setShown({ cell: { state: state.id, lang, theme }, state });
+    setShown({ cell: { state: state.id, lang, theme }, state, collection: Boolean(fixture.collection) });
   }, [setMode]);
 
   if (shown === null) return null;
@@ -109,7 +116,7 @@ export default function StateView() {
   }
   return (
     <>
-      <Dashboard />
+      {shown.collection ? <CollectionPlanner first={{ request: DEFAULT_REQUEST, work: work(DEFAULT_REQUEST) }} /> : <Dashboard />}
       <Bar cell={shown.cell} state={shown.state} />
     </>
   );

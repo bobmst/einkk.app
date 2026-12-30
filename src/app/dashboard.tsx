@@ -7,29 +7,19 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Container from "@mui/material/Container";
-import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Select from "@mui/material/Select";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
-import Toolbar from "@mui/material/Toolbar";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useColorScheme } from "@mui/material/styles";
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
-import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
-import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
-import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import {
-  LANG_NAMES, LANGS, SERVER_ORDER, duration, langStore, serverName, serverStore, text, type Lang,
+  HTML_LANG, SERVER_ORDER, duration, langStore, serverName, serverStore, text,
 } from "@/lib/i18n";
 import {
   finalWindowOpen, finalsKey, health, latest, outbox, predictionKey, previousFinalOpen, stateAt,
@@ -38,7 +28,6 @@ import {
 } from "@/lib/outbox";
 import { freeze, frozenAt, now as clockNow, viewFrom, viewKey, type View } from "@/lib/clock";
 import { saveSnapshot, snapshotStore, type Snapshot } from "@/lib/snapshot";
-import { chooseMode } from "@/lib/theme-storage";
 import { screenVersions, tooNew } from "@/lib/versions";
 import Section from "./section";
 import { RETRY_MS, nextDue, plan, type Kind, type Known } from "@/lib/refresh";
@@ -46,12 +35,12 @@ import FeedbackForm from "./feedback-form";
 import FinalsView from "./finals-view";
 import ReportForm from "./report-form";
 import SeasonCard from "./season-card";
+import SiteHeader from "./site-header";
 import { Distribution, Forecast } from "./server-view";
 import TrackRecord from "./track-record";
 
 // Every /api request runs the Worker, and the free plan allows 100k a day: when
 // each document is checked again is src/lib/refresh.ts's (#86).
-const HTML_LANG: Record<Lang, string> = { en: "en", ja: "ja", ko: "ko", zhs: "zh-Hans", zht: "zh-Hant", es: "es" };
 
 interface Data {
   health: Health | null;
@@ -119,23 +108,6 @@ async function openView(h: Health | null): Promise<View> {
 const ASKS = /[?&](frame|at)=/;
 const linkAsks = () => ASKS.test(window.location.search);
 const noSubscription = () => () => {};
-
-function ThemeToggle({ label }: { label: string }) {
-  const { mode, systemMode, setMode } = useColorScheme();
-  if (!mode) return <Box sx={{ width: 40 }} />;           // not resolved before hydration
-  const dark = (mode === "system" ? systemMode : mode) === "dark";
-  return (
-    <Tooltip title={label}>
-      <IconButton onClick={() => {
-        const next = dark ? "light" : "dark";
-        chooseMode(next);                                 // the one write this tab makes (#62)
-        setMode(next);
-      }} aria-label={label}>
-        {dark ? <LightModeOutlined /> : <DarkModeOutlined />}
-      </IconButton>
-    </Tooltip>
-  );
-}
 
 export default function Dashboard() {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, langStore.server);
@@ -340,10 +312,6 @@ export default function Dashboard() {
     ).finally(() => fetching.current.delete(key));
   }, [missing, seasonNumber, server, stale, view]);
 
-  useEffect(() => {
-    document.documentElement.lang = HTML_LANG[lang];
-  }, [lang]);
-
   const t = text(lang);
   // the document's state lags the open and close by up to a run: the clock decides it
   const published = data?.season;
@@ -390,23 +358,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <AppBar position="sticky" color="inherit" elevation={0}
-              sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
-        <Toolbar sx={{ gap: 1 }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h6" component="h1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-              einkk.app
-            </Typography>
-            <Typography variant="note" component="p" noWrap>{t.tagline}</Typography>
-          </Box>
-          <TranslateOutlined fontSize="small" sx={{ color: "text.secondary" }} />
-          <Select variant="standard" disableUnderline size="small" value={lang}
-                  onChange={(e) => langStore.set(e.target.value as Lang)}
-                  inputProps={{ "aria-label": t.language }}>
-            {LANGS.map((l) => <MenuItem key={l} value={l}>{LANG_NAMES[l]}</MenuItem>)}
-          </Select>
-          <ThemeToggle label={t.theme} />
-        </Toolbar>
+      <SiteHeader page="raid" tagline={t.tagline} lang={lang} t={t}>
         {season ? (
           <Container maxWidth={false} disableGutters sx={{ maxWidth: pageWidth }}>
             <Tabs value={server} onChange={(_, s) => serverStore.set(s)} aria-label={t.yourServer}
@@ -420,7 +372,7 @@ export default function Dashboard() {
           // page's width, which only the data decides.
           <Box data-testid="tabs-room" sx={{ height: TABS_HEIGHT }} />
         )}
-      </AppBar>
+      </SiteHeader>
 
       {/* A new box once the data is in (#137): on a wide screen the raid's two columns widen the
           page, and the loading block's box would slide sideways instead of being replaced */}
@@ -506,7 +458,7 @@ export default function Dashboard() {
               {/* one card per season: in-raid reports up to the close, final results after it;
                   the season before keeps its final-result card until its own window ends. While
                   the raid is live its own card comes first, otherwise the open final window */}
-              <Stack id="report" spacing={2.5} sx={{ gridArea: "report", scrollMarginTop: 128 }}>
+              <Stack id="report" spacing={2.5} sx={{ gridArea: "report", scrollMarginTop: { xs: 172, md: 128 } }}>
                 {/* not keyed by server: the forms follow the page's server and keep what was typed (#96) */}
                 <Section key="report" message={t.sectionFailed} reload={t.reload}>
                   {season.state === "live" ? <>{ownCard}{previousCard}</> : <>{previousCard}{ownCard}</>}

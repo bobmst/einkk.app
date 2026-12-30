@@ -3,7 +3,8 @@
 // enikk.app's terms (server codes, "Weakness", "Damage") and Japanese follows
 // ikken-border.jp's (第n回, 開催予定, スコア, TOP n%, Day n), the two sites
 // players already read. Korean follows 솔레 금서고's (딜량, 등수, 상위 n%, 커트라인);
-// docs/glossary-ja-ko.md has every term and its source. Damage reaches the
+// docs/glossary-ja-ko.md has every term and its source. The collection page's own
+// text is in collection/text.ts, so the home page doesn't carry it. Damage reaches the
 // page in 0.1B (1e8): 億 / 억 / 亿 read it as is; English and Spanish show
 // billions with one more decimal, so all keep the same five digits.
 import type { Element, Season, Server } from "./outbox";
@@ -25,6 +26,8 @@ const esTier = tierName((p) => `top ${p} %`);
 export const LANG_NAMES: Record<Lang, string> = {
   en: "English", ja: "日本語", ko: "한국어", zhs: "简体中文", zht: "繁體中文", es: "Español",
 };
+/** The page's own `lang` attribute. */
+export const HTML_LANG: Record<Lang, string> = { en: "en", ja: "ja", ko: "ko", zhs: "zh-Hans", zht: "zh-Hant", es: "es" };
 export const LOCALES: Record<Lang, string> = {
   en: "en-US", ja: "ja-JP", ko: "ko-KR", zhs: "zh-CN", zht: "zh-TW", es: "es",
 };
@@ -52,6 +55,8 @@ const ELEMENTS: Record<Lang, Record<Element, string>> = {
 
 const en = {
   tagline: "NIKKE Solo Raid border forecasts",
+  navRaid: "Raid forecast",
+  navCollection: "Collection",
   rehearsal: "Rehearsal: a mock season, not a real forecast",
   pageOutdated: "This page is out of date: the site has moved on. Reload to see the latest.",
   sectionFailed: "This part couldn't be shown.",
@@ -213,6 +218,8 @@ export type Text = typeof en;
 const ja: Text = {
   ...en,
   tagline: "NIKKE ソロレイド ボーダー予測",
+  navRaid: "レイド予測",
+  navCollection: "コレクション強化",
   rehearsal: "リハーサル：模擬シーズンで、実際の予測ではありません",
   pageOutdated: "このページは古くなっています。最新の内容を見るには再読み込みしてください。",
   sectionFailed: "この部分を表示できませんでした。",
@@ -372,6 +379,8 @@ const ja: Text = {
 const ko: Text = {
   ...en,
   tagline: "NIKKE 솔로 레이드 커트라인 예측",
+  navRaid: "레이드 예측",
+  navCollection: "소장품 강화",
   rehearsal: "리허설: 모의 시즌이며 실제 예측이 아닙니다",
   pageOutdated: "이 페이지는 오래된 버전입니다. 최신 내용을 보려면 새로고침하세요.",
   sectionFailed: "이 부분을 표시하지 못했습니다.",
@@ -531,6 +540,8 @@ const ko: Text = {
 const zhs: Text = {
   ...en,
   tagline: "NIKKE 个人突袭分数线预测",
+  navRaid: "突袭预测",
+  navCollection: "收藏品升级",
   rehearsal: "演练：模拟赛季，不是真实预测",
   pageOutdated: "当前页面版本过旧，网站已经更新。请刷新页面查看最新内容。",
   sectionFailed: "这部分暂时无法显示。",
@@ -690,6 +701,8 @@ const zhs: Text = {
 const zht: Text = {
   ...zhs,
   tagline: "NIKKE 個人突襲分數線預測",
+  navRaid: "突襲預測",
+  navCollection: "收藏品升級",
   seasonCol: "賽季",
   rehearsal: "演練：模擬賽季，不是真實預測",
   pageOutdated: "目前頁面版本過舊，網站已經更新。請重新整理頁面查看最新內容。",
@@ -846,6 +859,8 @@ const zht: Text = {
 const es: Text = {
   ...en,
   tagline: "Previsiones de cortes de NIKKE Solo Raid",
+  navRaid: "Predicción",
+  navCollection: "Coleccionables",
   rehearsal: "Ensayo: una temporada simulada, no una previsión real",
   pageOutdated: "Esta página está desactualizada: el sitio ha cambiado. Recárgala para ver lo último.",
   sectionFailed: "No se pudo mostrar esta parte.",
