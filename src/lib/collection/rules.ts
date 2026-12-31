@@ -26,8 +26,9 @@ export const RULES: Record<Item, Rules> = {
   SR: {
     ...base,
     exp_per_level: 3000,
-    // All 45 rates are the same in both sources.
-    source: "SHIKI1255/nikke-sr-collection-planner data/rulesets/2026-07-29.json; GameWith (updated 2026-12-27)",
+    // All 45 rates are the same in both sources. On 2026-12-30 the site owner compared them, the jump
+    // to 5 / 10 / 15 and the loss of leftover EXP with the game itself: no difference.
+    source: "SHIKI1255/nikke-sr-collection-planner data/rulesets/2026-07-29.json; GameWith (updated 2026-12-27); the game's own screen",
     checked: "2026-12-30",
     materials: {
       R: { exp_per_action: 200, success_rates: [
@@ -41,9 +42,10 @@ export const RULES: Record<Item, Rules> = {
   R: {
     ...base,
     exp_per_level: 1000,
-    // One source only. It gives the SSR kit's 100% for level 0; the other levels' 100% is inferred
-    // from the 3.00 upgrades players count for 0 to 15. Not yet compared with the game's own screen.
-    source: "GameWith (updated 2026-12-27)",
+    // The site owner recorded these from the game on 2026-12-30: no difference in the EXP, the SSR kit's
+    // 100% at every phase, and the R and SR kits' rates at phases 0-3, 5-7 and 10-12. A super success
+    // skipped phases 4, 8, 9, 13 and 14, so the R and SR kits' 10 rates there are from GameWith only.
+    source: "GameWith (updated 2026-12-27); the game's own screen, except the 10 rates above",
     checked: "2026-12-30",
     materials: {
       R: { exp_per_action: 200, success_rates: [
