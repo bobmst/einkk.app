@@ -114,7 +114,7 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
       </Stack>
       <Box sx={{ mb: 1, [WIDE]: { display: "none" } }}>
         <Choice full label={c.level} value={stage} onChange={(s) => setPicked({ stage: s, own })}
-                options={STAGES.map((s) => ({ value: s, label: `Lv. ${s * 5}–${s * 5 + 4}` }))} />
+                options={STAGES.map((s) => ({ value: s, label: c.phase(`${s * 5}–${s * 5 + 4}`) }))} />
       </Box>
 
       <Box sx={{ [WIDE]: { display: "grid", gap: 1.5, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } }}>
@@ -122,13 +122,13 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
           <Box key={s} sx={{ display: s === stage ? "block" : "none", [WIDE]: { display: "block" } }}>
             <Typography component="p" id={`stage-${s}`} variant="subtitle2" sx={{ display: "none", textAlign: "center", py: 1,
               bgcolor: "background.default", borderRadius: "8px 8px 0 0", [WIDE]: { display: "block" } }}>
-              Lv. {s * 5}–{s * 5 + 4}
+              {c.phase(`${s * 5}–${s * 5 + 4}`)}
             </Typography>
             <Box component="table" aria-labelledby={`stage-${s}`} sx={TABLE}>
               <thead>
                 <tr>
-                  <th scope="col" aria-label={c.level} style={{ width: "14%" }}>Lv.</th>
-                  <th scope="col" aria-label={c.exp} style={{ width: "32%" }}>EXP</th>
+                  <th scope="col" aria-label={c.level} style={{ width: "14%" }}>{c.phaseHead}</th>
+                  <th scope="col" aria-label={c.exp} style={{ width: "32%" }}>{c.expHead}</th>
                   {MATERIALS.map((m) => <th key={m} scope="col" className={m} style={{ width: "18%" }}>{m}</th>)}
                 </tr>
               </thead>

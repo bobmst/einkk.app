@@ -168,7 +168,7 @@ export default function CollectionPlanner({ first }: { first: Answer }) {
                     </Typography>
                   </Box>
                   {request && plan.state !== "done" && (
-                    <Typography variant="muted" sx={{ whiteSpace: "nowrap" }}>Lv. {shown.start.level} → {shown.target}</Typography>
+                    <Typography variant="muted" sx={{ whiteSpace: "nowrap" }}>{c.phase(`${shown.start.level} → ${shown.target}`)}</Typography>
                   )}
                 </Stack>
                 <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
