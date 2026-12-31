@@ -41,7 +41,7 @@
 3. 看到了什么，期望是什么
 4. 截图（手机长截图最好）
 
-渠道用 Discord 的测试频道或共享表格就行。有 GitHub 账号的也可以直接用页面底部的「Report a problem」开 issue。
+渠道用 Discord 的测试频道或共享表格就行。也可以用页面底部的「Report a problem」发送反馈。
 
 ---
 

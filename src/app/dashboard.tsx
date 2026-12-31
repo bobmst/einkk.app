@@ -31,7 +31,7 @@ import { saveSnapshot, snapshotStore, type Snapshot } from "@/lib/snapshot";
 import { screenVersions, tooNew } from "@/lib/versions";
 import Section from "./section";
 import { RETRY_MS, nextDue, plan, type Kind, type Known } from "@/lib/refresh";
-import FeedbackForm from "./feedback-form";
+import FeedbackForm, { FeedbackLinks } from "./feedback-form";
 import FinalsView from "./finals-view";
 import ReportForm from "./report-form";
 import SeasonCard from "./season-card";
@@ -489,11 +489,7 @@ export default function Dashboard() {
             <Link href="https://soloraidhistory.vercel.app/" target="_blank" rel="noopener" variant="note" sx={{ color: "text.secondary" }}>
               {t.krFinalsLink}
             </Link>
-            {/* the in-site feedback dialog (#133); GitHub is a small link inside it */}
-            <Link component="button" type="button" onClick={() => setFeedbackOpen(true)} variant="note"
-                  sx={{ color: "text.secondary", verticalAlign: "baseline" }}>
-              {t.feedback}
-            </Link>
+            <FeedbackLinks t={t} onOpen={() => setFeedbackOpen(true)} />
           </Stack>
           <Typography variant="note" sx={{ textAlign: "center", pb: 2 }}>
             {t.notice}

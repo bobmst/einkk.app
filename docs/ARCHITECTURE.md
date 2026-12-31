@@ -77,11 +77,19 @@ All API routes are served by the Worker under `/api/*` (`worker/`). Responses ar
 - **Inbox schema:** the D1 table lives in `migrations/`. Apply new migrations with `npx wrangler d1 migrations apply einkk-inbox --remote`.
 - **Secrets:** the Worker needs `TURNSTILE_SECRET` and `RATE_KEY_SALT`, set as Worker secrets (Production only).
 
+## Footer feedback
+
+Both footers open the same feedback dialog. The raid page reuses its health check and sends the displayed raid
+details. The collection page requests `/api/health` only when the dialog opens. Its page details show the first
+line of the message, for example `[collection] SR item 5/0 -> 15, kits 424/436/293` (R/SR/SSR). The line and
+its newline count toward the 1500 code points. The three raid fields (`season`, `revision`, `state`) are null.
+The required `server` uses the player's saved selection or the language default. The browser keeps drafts separately
+in `einkk.feedback-draft` and `einkk.feedback-draft.collection` until sent. Ko-fi is a plain external link.
+
 ## Player tools worked out in the browser
 
-`/tools/collection` (which Maintenance Kit to use on a Collection Item) is a static page that asks the Worker and
-the engine for nothing. The rules, the solver and the odds are in `src/lib/collection/` and run in the player's
-browser, in a Web Worker so that a slow phone stays responsive. What the player types stays in localStorage. When the
+`/tools/collection` (which Maintenance Kit to use on a Collection Item) requires no API calls for planning. The rules, the solver and the odds are in `src/lib/collection/` and run in the player's
+browser, in a Web Worker so that a slow phone stays responsive. The browser stores the form in localStorage. When the
 game changes a rate, `src/lib/collection/rules.ts` is the one place to change. The solver is SHIKI1255's (MIT):
 `src/lib/collection/solver/README.md`.
 

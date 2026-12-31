@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The collection page in use: it asks the network for nothing, records and undoes results, and
+// The collection page in use: it requests nothing until feedback opens, records and undoes results, and
 // shows the same chart as marks or percentages.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,7 +8,7 @@ import { work } from "@/lib/collection/plan";
 import { DEFAULT_FORM, DEFAULT_REQUEST, formStore, viewStore, type Form } from "@/lib/collection/store";
 import { langStore } from "@/lib/i18n";
 import Providers from "../../providers";
-import CollectionPlanner from "./planner";
+import CollectionPlanner, { collectionLine } from "./planner";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLElement, unmount: () => void;
@@ -19,7 +19,7 @@ beforeEach(() => {
   langStore.set("en");
   viewStore.set("icons");
   window.fetch = fetched;
-  fetched.mockClear();
+  fetched.mockReset();
 });
 afterEach(() => { unmount(); host.remove(); });
 
@@ -140,4 +140,25 @@ it("says what is wrong and keeps the last chart", () => {
   expect(shown("use-now")).toBe("Check the input");
   expect(host.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
   expect(host.querySelectorAll("td[data-mark]")).toHaveLength(45 * 3);
+});
+
+it("describes current fields even before the planner has a valid request", () => {
+  expect(collectionLine(DEFAULT_FORM)).toBe("[collection] SR item 0/0 -> 15, kits 0/0/0");
+  expect(collectionLine({ ...DEFAULT_FORM, at: at("16", "1250"), kits: { R: "-1", SR: "2,000", SSR: "" } }))
+    .toBe("[collection] SR item 16/1250 -> 15, kits ?/2000/0");
+});
+
+it("checks intake only on opening feedback and waits before showing unavailable", async () => {
+  let complete!: (value: Response) => void;
+  fetched.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve; }));
+  open({});
+  expect(fetched).not.toHaveBeenCalled();
+  expect(host.querySelector('footer a[href="https://ko-fi.com/bobmst"][target="_blank"][rel="noopener"]')).toBeTruthy();
+  click("Report a problem");
+  expect(fetched).toHaveBeenCalledOnce();
+  expect(fetched.mock.calls[0][0]).toBe("/api/health");
+  expect(document.querySelector('[role="dialog"] [role="progressbar"]')).toBeTruthy();
+  expect(document.body.textContent).not.toContain("Feedback can't be sent right now.");
+  await act(async () => { complete(Response.json({ intake: false })); });
+  expect(document.body.textContent).toContain("Feedback can't be sent right now.");
 });

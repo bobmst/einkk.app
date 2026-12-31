@@ -1,7 +1,7 @@
 "use client";
 // The collection upgrade page (/tools/collection): which kit to use now, what the stock is good for,
 // controls to record a run, and the kit chart. All of it is worked out here in the browser
-// (src/lib/collection); the page makes no request, and what the player types stays in this browser.
+// (src/lib/collection). Only the optional feedback dialog contacts the Worker.
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -19,7 +19,9 @@ import { ITEMS, MAX_LEVEL, TARGETS } from "@/lib/collection/rules";
 import { MAX_KITS, formStore, maxExp, read, whole, type Field, type Form } from "@/lib/collection/store";
 import { collectionText } from "@/lib/collection/text";
 import { useWork, type Answer } from "@/lib/collection/use-work";
-import { LOCALES, langStore, text } from "@/lib/i18n";
+import { LOCALES, langStore, serverStore, text, type Lang, type Text } from "@/lib/i18n";
+import { health, type Health } from "@/lib/outbox";
+import FeedbackForm, { FeedbackLinks, type PageDetails } from "../../feedback-form";
 import SiteHeader from "../../site-header";
 import KitChart from "./chart";
 import Choice from "./choice";
@@ -52,6 +54,39 @@ function KitIcon({ kit }: { kit: Material | null }) {
         <path d="m17 26 5-1" />
       </g>
     </SvgIcon>
+  );
+}
+
+// Show what was entered, even before the solver has an answer. Never copy arbitrary input into feedback.
+export function collectionLine(form: Form): string {
+  const { item, kits } = form;
+  const { level, exp, target } = form.at[item];
+  const number = (value: string) => whole(value) ?? "?";
+  return `[collection] ${item} item ${number(level)}/${number(exp)} -> ${target}, kits ${MATERIALS.map((m) => number(kits[m])).join("/")}`;
+}
+
+function CollectionFooter({ form, lang, t, methods }: { form: Form; lang: Lang; t: Text; methods: string }) {
+  const [dialog, setDialog] = useState<{ details: PageDetails; health?: Health | null } | null>(null);
+  const open = () => {
+    const details = {
+      collectionLine: collectionLine(form), lang, server: serverStore.get() ?? serverStore.fallback(lang),
+      season: null, revision: null, state: null,
+    };
+    setDialog({ details });
+    // A close or a second open supersedes this request.
+    void health().then((result) => setDialog((current) => current?.details === details ? { details, health: result } : current));
+  };
+
+  return (
+    <Stack component="footer" direction="row" spacing={2} useFlexGap
+           sx={{ flexWrap: "wrap", justifyContent: "center", rowGap: 0.5, pt: 1, pb: 2 }}>
+      <Typography variant="note" component="p">
+        {methods}{" "}
+        <Link href={CREDIT.href} target="_blank" rel="noopener" color="inherit">{CREDIT.name}</Link>
+      </Typography>
+      <FeedbackLinks t={t} onOpen={open} />
+      {dialog && <FeedbackForm open onClose={() => setDialog(null)} health={dialog.health} details={dialog.details} t={t} />}
+    </Stack>
   );
 }
 
@@ -265,10 +300,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
 
           <KitChart cells={table} request={shown} c={c} current={request !== null} />
 
-          <Typography variant="note" component="p" sx={{ textAlign: "center", pt: 1, pb: 2 }}>
-            {c.methods}{" "}
-            <Link href={CREDIT.href} target="_blank" rel="noopener">{CREDIT.name}</Link>
-          </Typography>
+          <CollectionFooter form={form} lang={lang} t={t} methods={c.methods} />
         </Stack>
       </Container>
     </>
