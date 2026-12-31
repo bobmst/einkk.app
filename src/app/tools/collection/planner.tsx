@@ -10,9 +10,9 @@ import Container from "@mui/material/Container";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
+import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import HomeRepairServiceOutlined from "@mui/icons-material/HomeRepairServiceOutlined";
 import Undo from "@mui/icons-material/Undo";
 import { MATERIALS, recordRun, runOf, type Material, type Request } from "@/lib/collection/plan";
 import { ITEMS, MAX_LEVEL, TARGETS } from "@/lib/collection/rules";
@@ -28,6 +28,32 @@ const CREDIT = { name: "SHIKI1255", href: "https://shiki1255.github.io/nikke-sr-
 const UNDO_STEPS = 100;
 const cardPad = { px: 2, py: { xs: 1.5, sm: 2 } };
 const threeColumns = "@container (min-width: 1020px)";
+
+// Rarity belongs to the recommended kit alone. The chart still uses performance colours.
+const KIT_INK = {
+  R: { light: "#0879bf", dark: "#55bcff" },
+  SR: { light: "#8b3ac4", dark: "#d18aff" },
+  SSR: { light: "#b45500", dark: "#ffaf38" },
+};
+
+function KitIcon({ kit }: { kit: Material | null }) {
+  const ink = kit && KIT_INK[kit];
+  return (
+    <SvgIcon viewBox="0 0 32 32" sx={(theme) => ({
+      fontSize: 32,
+      color: ink ? ink.light : "text.secondary",
+      ...theme.applyStyles("dark", { color: ink ? ink.dark : "text.secondary" }),
+    })}>
+      <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        {/* Open lid, tray and front lip of the case. */}
+        <path d="M3 17V7.5Q3 6 4.5 5.7l17-3.4Q23 2 23 3.5V13Z" fill="currentColor" fillOpacity=".22" />
+        <path d="m3 17 7 8 19-4-6-8M3 17v5l7 8 19-4v-5M10 25v5" fill="currentColor" fillOpacity=".12" />
+        <path d="m9 18.5 2.5 3m3-4.1 2.5 3m3-4.1 2.5 3" strokeWidth="2.4" />
+        <path d="m17 26 5-1" />
+      </g>
+    </SvgIcon>
+  );
+}
 
 function NumberField({ label, value, error, disabled, placeholder, onChange }: {
   label: string; value: string; error: string | null; disabled?: boolean; placeholder?: string;
@@ -166,7 +192,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                   </Stack>
                   <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mt: 1, py: { xs: 1, sm: 1.75 }, px: 1.5, borderRadius: 1,
                     bgcolor: "color-mix(in srgb, var(--mui-palette-primary-main) 8%, var(--mui-palette-background-paper))" }}>
-                    <HomeRepairServiceOutlined color="primary" sx={{ fontSize: 30 }} />
+                    <KitIcon kit={headline ? null : plan.kit} />
                     <Typography variant="h1" component="p" data-testid="use-now"
                                 sx={{ fontSize: headline ? 20 : { xs: 20, sm: 24 }, lineHeight: 1.3 }}>
                       {headline ?? <>{c.use[0]}{plan.kit}{c.use[1]}</>}
