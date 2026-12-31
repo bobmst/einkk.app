@@ -25,21 +25,38 @@ export interface Request {
  */
 export const DEFAULT_KITS: Amounts = { R: 300, SR: 70, SSR: 40 };
 
-/** How well each kit does its job somewhere, 1 for the best (see `scoresOf`); null for a kit with fewer than 10 left. */
+/** How well each kit does its job somewhere, 1 for the most (see `scoresOf`); null for a kit with fewer than 10 left. */
 export type Scores = Record<Material, number | null>;
 
-/** The marks' lowest percentages; below the last one a kit isn't advised. The only place they are set. */
-export const MARKS = { best: 97, good: 90, usable: 75 } as const;
-export type Mark = keyof typeof MARKS | "avoid";
-export const markOf = (pct: number): Mark =>
-  pct >= MARKS.best ? "best" : pct >= MARKS.good ? "good" : pct >= MARKS.usable ? "usable" : "avoid";
+/** The lowest percentages of the marks a kit gets when it isn't the plan's; below the last one it isn't advised. The only place they are set. */
+export const MARKS = { good: 90, usable: 75 } as const;
+export type Mark = "best" | "good" | "usable" | "avoid";
 
-/** Whole percentages, as shown; the marks are read off these, so the two views never disagree. */
-export const percents = (scores: Scores): Scores =>
-  each((m) => (scores[m] === null ? null : Math.round(scores[m] * 100)));
-/** The kits that share the highest percentage, always 100. */
-export const topKits = (scores: Scores): Material[] => MATERIALS.filter((m) => percents(scores)[m] === 100);
+/** The kits somewhere, as the page shows them; null for a kit with fewer than 10 left. */
+export interface Row {
+  /** Whole percentages. */
+  pct: Record<Material, number | null>;
+  /** Read off the percentages, so the two views never disagree. */
+  mark: Record<Material, Mark | null>;
+  /** The kit the plan uses: the only "best", and the only 100%. */
+  main: Material;
+}
 
+/**
+ * Another kit can be worth as much here as the plan's. It still gets 99% at most: a player who takes
+ * it wherever that is so runs out of it, and finishes fewer items.
+ */
+export function rowOf(scores: Scores, main: Material): Row {
+  const pct = each((m) => (scores[m] === null ? null : m === main ? 100
+    : Math.max(0, Math.min(99, Math.round((scores[m] / scores[main]!) * 100)))));
+  const mark = (m: Material): Mark | null => {
+    const x = pct[m];
+    return x === null ? null : m === main ? "best" : x >= MARKS.good ? "good" : x >= MARKS.usable ? "usable" : "avoid";
+  };
+  return { pct, mark: perKit(mark), main };
+}
+
+const perKit = <T>(get: (m: Material) => T): Record<Material, T> => ({ R: get("R"), SR: get("SR"), SSR: get("SSR") });
 const each = (get: (m: Material, k: number) => number | null): Scores => ({ R: get("R", 0), SR: get("SR", 1), SSR: get("SSR", 2) });
 
 const oracles = Object.fromEntries(ITEMS.map((i) => [i, createOracle(RULES[i])])) as
@@ -90,16 +107,20 @@ export interface Plan {
   count: number;
   /** What to use now; null when there is nothing to plan. */
   kit: Material | null;
-  /** How the kits compare at the item's exact EXP. Several can be the best (`topKits`); `kit` is one of them. */
-  now: Scores;
+  /** The kits at the item's exact EXP, `main` being `kit`; null when there is nothing to plan. */
+  now: Row | null;
+  /** The upgrades ahead by the plan: `runOf(request, null)`, already worked out. */
+  run: Step[];
   /** Kits this item takes on average, start to target. */
   kitsForThis: Amounts;
   /** Chance that this stock finishes one item, 0 to 1 (about: see `finishChance`). */
   chance: number;
 }
 
+/** One upgrade that isn't a super success: the kit it takes, and where the item is after it. */
+export interface Step { kit: Material; to: State }
+
 const NONE: Amounts = { R: 0, SR: 0, SSR: 0 };
-const NO_SCORES: Scores = { R: null, SR: null, SSR: null };
 
 /** What to use now and what the stock is good for. */
 export const plan = (request: Request): Plan => work(request).plan;
@@ -113,26 +134,87 @@ export function work(request: Request): Work {
   const { item, start, target, kits } = request;
   if (start.level < target && hasUse(kits)) {
     const { solution, count } = solve(request);
-    return { plan: planOf(request, solution, count), table: tableOf(item, scoresOf(request, solution)) };
+    const scores = scoresOf(request, solution), use = takenIn(request, solution, count);
+    const at = oracles[item].index(start), kit = most(use[at]);
+    return {
+      plan: {
+        state: "ok", count, kit, now: rowOf(scores[at], kit),
+        run: walk(request, (i, left) => planned(i, left, scores, use)),
+        kitsForThis: amounts((m) => solution.startUsage[m] * KITS_PER_USE),
+        chance: finishChance(request, solution),
+      },
+      table: tableOf(item, scores, use),
+    };
   }
   // nothing to plan: the table is for items from level 0, with this stock or the default one
   const other: Request = { item, target, start: { level: 0, exp: 0 }, kits: hasUse(kits) ? kits : DEFAULT_KITS };
-  const done = start.level >= target;
+  const { solution, count } = solve(other), done = start.level >= target;
   return {
-    plan: { state: done ? "done" : "no-kits", count: 0, kit: null, now: { ...NO_SCORES }, kitsForThis: { ...NONE }, chance: done ? 1 : 0 },
-    table: tableOf(item, scoresOf(other, solve(other).solution)),
+    plan: { state: done ? "done" : "no-kits", count: 0, kit: null, now: null, run: [], kitsForThis: { ...NONE }, chance: done ? 1 : 0 },
+    table: tableOf(item, scoresOf(other, solution), takenIn(other, solution, count)),
   };
 }
 
-function planOf(request: Request, solution: Solution, count: number): Plan {
-  return {
-    state: "ok", count,
-    // the best plan can mix kits here: then they are equally good, and this is the one it uses most
-    kit: MATERIALS.reduce((a, b) => (solution.probabilities[b] > solution.probabilities[a] + 1e-9 ? b : a)),
-    now: scoresOf(request, solution)[oracles[request.item].index(request.start)],
-    kitsForThis: amounts((m) => solution.startUsage[m] * KITS_PER_USE),
-    chance: finishChance(request, solution),
-  };
+const most = (use: Amounts): Material => MATERIALS.reduce((a, b) => (use[b] > use[a] ? b : a));
+
+/**
+ * How often the plan takes each kit in every state, over all the items it is for: this one from where
+ * it is, and the later ones from level 0. The plan can mix policies, and there several kits are
+ * worth the same; how often it takes each is what makes the stock last, so this picks the kit the
+ * page advises.
+ */
+function takenIn({ item, start, target }: Request, { mix }: Solution, count: number): Amounts[] {
+  const rules = RULES[item], perLevel = steps(item), oracle = oracles[item], end = target * perLevel;
+  const { normalTransition, successTransition } = transitions(rules);
+  const to = (s: State | null) => (s ? oracle.index(s) : end);
+  const use = Array.from({ length: end }, () => ({ ...NONE }));
+  for (const { weight, policy } of mix) {
+    const visits = new Float64Array(end + 1);
+    visits[oracle.index(start)] += 1;
+    visits[0] += Math.max(0, count - 1);
+    for (let i = 0; i < end; i++) {
+      const s = { level: Math.floor(i / perLevel), exp: (i % perLevel) * rules.exp_step };
+      const kit = MATERIALS[policy.actions[i]], p = rules.materials[kit].success_rates[s.level];
+      use[i][kit] += weight * (visits[i] + 1e-9);          // the tiny part is for states the plan never meets
+      visits[to(successTransition(s, target))] += visits[i] * p;
+      visits[to(normalTransition(s, kit, target))] += visits[i] * (1 - p);
+    }
+  }
+  return use;
+}
+
+/** The plan's kit in a state; when it has run out, the best of the others. */
+function planned(i: number, left: Amounts, scores: Scores[], use: Amounts[]): Material {
+  const kit = most(use[i]), others = MATERIALS.filter((m) => left[m]);
+  return left[kit] || !others.length ? kit : others.reduce((a, b) => (scores[i][b]! > scores[i][a]! ? b : a));
+}
+
+/** The upgrades from here if none is a super success, up to the next milestone or until `pick`'s kit has run out. */
+function walk({ item, start, target, kits }: Request, pick: (state: number, left: Amounts) => Material): Step[] {
+  if (start.level >= target) return [];
+  const { normalTransition, successTransition } = transitions(RULES[item]);
+  const end = successTransition(start, target)?.level ?? target, left = usesOf(kits), out: Step[] = [];
+  for (let at = start; at.level < end;) {
+    const kit = pick(oracles[item].index(at), left);
+    if (!left[kit]) break;
+    left[kit]--;
+    at = normalTransition(at, kit, target) ?? { level: target, exp: 0 };
+    out.push({ kit, to: at });
+  }
+  return out;
+}
+
+/**
+ * The upgrades from here to the next milestone if none is a super success: by the plan (`only` null),
+ * or with one kit. It stops when the kits run out. By the plan it solves; `Plan.run` has that one
+ * already, from the worker.
+ */
+export function runOf(request: Request, only: Material | null): Step[] {
+  if (only) return walk(request, () => only);
+  if (request.start.level >= request.target || !hasUse(request.kits)) return [];
+  const { solution, count } = solve(request);
+  const scores = scoresOf(request, solution), use = takenIn(request, solution, count);
+  return walk(request, (i, left) => planned(i, left, scores, use));
 }
 
 export const RUNS = 4000;
@@ -197,12 +279,11 @@ function finishChance({ item, start, target, kits }: Request, solution: Solution
   return done / RUNS;
 }
 
-export interface Cell {
+export interface Cell extends Row {
   level: number;
   /** The cell covers EXP from `from` up to, not including, `to`. */
   from: number;
   to: number;
-  scores: Scores;
 }
 
 /** EXP one cell of the table covers: an SR item's level is three cells, an R item's (1,000 EXP) is two. */
@@ -240,32 +321,40 @@ function scoresOf({ item, target, kits }: Request, { prices }: Solution): Scores
 
 /**
  * The table: a cell's score is the mean over its states, 100 EXP apart (10 for an SR item, 5 for an R
- * item), then divided by the cell's highest, so the best kit of every cell is at 1. It reads the same
- * prices as `plan`.
+ * item), and its best kit the one the plan uses most there. It reads the same prices as `plan`.
  */
-function tableOf(item: Item, scores: Scores[]): Cell[] {
-  const rules = RULES[item], width = CELL_EXP[item], perCell = width / rules.exp_step;
-  return Array.from({ length: scores.length / perCell }, (_, c) => {
-    const states = scores.slice(c * perCell, (c + 1) * perCell);
-    const mean = MATERIALS.map((m) => states.reduce((sum, s) => sum + (s[m] ?? 0), 0) / perCell);
-    const top = Math.max(...mean), from = (c * width) % rules.exp_per_level;
-    return {
-      level: Math.floor((c * width) / rules.exp_per_level), from, to: from + width,
-      scores: each((m, k) => (states[0][m] === null ? null : mean[k] / top)),
-    };
+function tableOf(item: Item, scores: Scores[], use: Amounts[]): Cell[] {
+  const width = CELL_EXP[item], per = RULES[item].exp_per_level, perCell = width / RULES[item].exp_step;
+  return meansOf(item, scores).map((mean, c) => {
+    const uses = use.slice(c * perCell, (c + 1) * perCell), from = (c * width) % per;
+    const main = most(amounts((m) => uses.reduce((sum, u) => sum + u[m], 0)));
+    return { level: Math.floor((c * width) / per), from, to: from + width, ...rowOf(mean, main) };
   });
 }
 
-/** R kits from nothing to an SR item at level 5: an R item to 15 and traded, or the SR item itself. */
-export const R_FIRST = { traded: 170, direct: 203 } as const;
+/** The mean score of each kit in every cell. */
+function meansOf(item: Item, scores: Scores[]): Scores[] {
+  const perCell = CELL_EXP[item] / RULES[item].exp_step;
+  return Array.from({ length: scores.length / perCell }, (_, c) => {
+    const states = scores.slice(c * perCell, (c + 1) * perCell);
+    return each((m) => (states[0][m] === null ? null : states.reduce((sum, s) => sum + s[m]!, 0) / perCell));
+  });
+}
 
-/** One recorded result: 10 kits gone, and where the item is now. */
-export function record({ item, start, target, kits }: Request, kit: Material, result: "normal" | "super"):
+/** The table's scores before they are rounded to percentages, for checking them against another solver. */
+export const cellScores = (request: Request): Scores[] => meansOf(request.item, scoresOf(request, solve(request).solution));
+
+/** The first `n` upgrades of a run, recorded: the kits they took, and where the item is now. Null when the run is shorter. */
+export function recordRun({ item, start, target, kits }: Request, steps: Step[], n: number, result: "normal" | "super"):
   Pick<Request, "start" | "kits"> | null {
-  if (start.level >= target || kits[kit] < KITS_PER_USE) return null;
-  const { normalTransition, successTransition } = transitions(RULES[item]);
-  const next = result === "super" ? successTransition(start, target) : normalTransition(start, kit, target);
-  return { start: next ?? { level: target, exp: 0 }, kits: { ...kits, [kit]: kits[kit] - KITS_PER_USE } };
+  if (!Number.isInteger(n) || n < 1 || n > steps.length) return null;
+  const taken = steps.slice(0, n);
+  // no milestone lies inside a run, so a super success leads to the same one from anywhere in it
+  const next = transitions(RULES[item]).successTransition(start, target) ?? { level: target, exp: 0 };
+  return {
+    start: result === "super" ? next : taken[n - 1].to,
+    kits: amounts((m) => kits[m] - KITS_PER_USE * taken.filter((s) => s.kit === m).length),
+  };
 }
 
 export { MAX_LEVEL };
