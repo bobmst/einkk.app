@@ -12,10 +12,14 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useColorScheme } from "@mui/material/styles";
+import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
+import ShowChartRounded from "@mui/icons-material/ShowChartRounded";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
@@ -33,9 +37,9 @@ function Setting({ compact, label, icon, name, onClick, ...aria }: {
   return (
     <Tooltip title={label} placement={compact ? "bottom" : "right"}>
       {compact ? <IconButton aria-label={label} onClick={onClick} {...aria}>{icon}</IconButton> : (
-        <ListItemButton aria-label={label} onClick={onClick} sx={{ minHeight: 48 }} {...aria}>
+        <ListItemButton aria-label={label} onClick={onClick} sx={{ minHeight: 44, px: 1.25, borderRadius: 1, color: "text.secondary", "& svg": { fontSize: 20 } }} {...aria}>
           {icon}
-          <Typography className="nav-label" sx={{ ml: 2 }}>{name}</Typography>
+          <Typography variant="body2" className="nav-label" sx={{ ml: 1.5 }}>{name}</Typography>
         </ListItemButton>
       )}
     </Tooltip>
@@ -98,31 +102,39 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
     return () => wide?.removeEventListener("change", close);
   }, []);
   const links = [
-    { page: "raid", href: "/", label: t.navRaid },
-    { page: "collection", href: "/tools/collection", label: t.navCollection },
+    { page: "raid", href: "/", icon: ShowChartRounded, label: t.navRaid },
+    { page: "collection", href: "/tools/collection", icon: Inventory2Outlined, label: t.navCollection },
   ];
   const panel = (phone: boolean) => (
     <>
-      <Toolbar disableGutters sx={{ px: 1, gap: 1 }}>
+      <Toolbar disableGutters sx={{ px: 1, gap: 0.5 }}>
+        <Stack className="nav-label" direction="row" spacing={1} sx={{ flex: 1, alignItems: "center", pl: 0.5, py: 1.5 }}>
+          <Box sx={{ display: "grid", placeItems: "center", flexShrink: 0, width: 28, height: 28,
+                     bgcolor: "action.selected", color: "primary.main", borderRadius: 1 }}>
+            <ScienceOutlined fontSize="small" />
+          </Box>
+          <Typography variant="body2" component="p" sx={{ fontWeight: 700, lineHeight: 1.4, textWrap: "balance", overflowWrap: "anywhere" }}>
+            {t.siteName}
+          </Typography>
+        </Stack>
         <IconButton aria-label={t.navigation} aria-expanded={phone || open}
                     onClick={() => (phone ? setPhoneOpen(false) : navStore.set(!open))}>
           <ChevronLeft className="nav-label" />
           {!phone && <MenuIcon className="nav-closed" />}
         </IconButton>
-        <Typography variant="h6" component="p" className="nav-label" sx={{ fontWeight: 700, lineHeight: 1.25, py: 1, overflowWrap: "anywhere" }}>
-          {t.siteName}
-        </Typography>
       </Toolbar>
-      <List component="nav" className="nav-label">
+      <List component="nav" className="nav-label" sx={{ px: 1 }}>
         {links.map((l) => (
           <ListItemButton key={l.page} component="a" href={l.href} selected={page === l.page}
                           aria-current={page === l.page ? "page" : undefined}
-                          sx={{ color: page === l.page ? "primary.main" : "text.primary", minHeight: 48 }}>
+                          sx={{ minHeight: 44, px: 1.25, mb: 0.5, gap: 1.5, borderRadius: 1, color: "text.secondary",
+                                "&.Mui-selected": { color: "primary.main", boxShadow: "inset 3px 0 var(--mui-palette-primary-main)" } }}>
+            <l.icon fontSize="small" />
             <Typography variant="body2" sx={{ fontWeight: page === l.page ? 700 : 400 }}>{l.label}</Typography>
           </ListItemButton>
         ))}
       </List>
-      <Box sx={{ mt: "auto", borderTop: 1, borderColor: "divider", py: 1 }}>
+      <Box sx={{ mt: "auto", borderTop: 1, borderColor: "divider", py: 1, mx: 1 }}>
         <LanguageSetting lang={lang} t={t} />
         <ThemeSetting t={t} />
       </Box>
@@ -136,7 +148,7 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
       <GlobalStyles styles={{
         "@media (min-width: 900px)": {
           html: { "--nav-width": "56px" },
-          'html[data-nav="open"]': { "--nav-width": "272px" },
+          'html[data-nav="open"]': { "--nav-width": "224px" },
           body: { paddingLeft: "var(--nav-width)" },
           'html:not([data-nav="open"]) .nav-label, html[data-nav="open"] .nav-closed': { display: "none" },
         },
@@ -150,7 +162,11 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
         {panel(true)}
       </Drawer>
       <AppBar position="sticky" color="inherit" elevation={0}
-              sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+              sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "background.paper",
+                    ...(page === "collection" && { "@media (min-width: 900px)": {
+                      position: "static", bgcolor: "transparent", borderBottom: 0, maxWidth: 1240, mx: "auto",
+                      "& h1": { typography: "h1" },
+                    } }) }}>
         <Toolbar sx={{ gap: 1 }}>
           <IconButton edge="start" aria-label={t.navigation} aria-expanded={phoneOpen}
                       sx={{ display: { md: "none" } }} onClick={() => setPhoneOpen(true)}><MenuIcon /></IconButton>

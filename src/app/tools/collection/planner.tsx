@@ -7,12 +7,12 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import HomeRepairServiceOutlined from "@mui/icons-material/HomeRepairServiceOutlined";
 import Undo from "@mui/icons-material/Undo";
 import { MATERIALS, recordRun, runOf, type Material, type Request } from "@/lib/collection/plan";
 import { ITEMS, MAX_LEVEL, TARGETS } from "@/lib/collection/rules";
@@ -26,7 +26,8 @@ import Choice from "./choice";
 
 const CREDIT = { name: "SHIKI1255", href: "https://shiki1255.github.io/nikke-sr-collection-planner/en/" };
 const UNDO_STEPS = 100;
-const cardPad = { p: { xs: 2, md: 2.5 } };
+const cardPad = { px: 2, py: { xs: 1.5, sm: 2 } };
+const threeColumns = "@container (min-width: 1020px)";
 
 function NumberField({ label, value, error, disabled, placeholder, onChange }: {
   label: string; value: string; error: string | null; disabled?: boolean; placeholder?: string;
@@ -120,12 +121,13 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
   return (
     <>
       <SiteHeader page="collection" tagline={c.title} lang={lang} t={t} />
-      <Container maxWidth={false} sx={{ py: { xs: 2, md: 3 }, maxWidth: 1240, containerType: "inline-size" }}>
-        <Stack spacing={{ xs: 1.5, md: 2 }}>
-          <Box sx={{ display: "grid", gap: { xs: 1.5, md: 2.5 },
-                     gridTemplateColumns: "minmax(0, 1fr)", "@container (min-width: 840px)": { gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)" } }}>
+      <Container maxWidth={false} sx={{ pt: { xs: 1, md: 0 }, pb: 2, maxWidth: 1240, containerType: "inline-size" }}>
+        <Stack spacing={{ xs: 1, sm: 1.5, md: 2 }}>
+          <Box sx={{ display: "grid", gap: { xs: 1, sm: 1.5, md: 2 }, gridTemplateColumns: "minmax(0, 1fr)",
+                     "@container (min-width: 680px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+                     [threeColumns]: { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.08fr)" } }}>
             <Card sx={cardPad}>
-              <Stack spacing={1.75}>
+              <Stack spacing={{ xs: 1, sm: 1.25 }}>
                 <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
                   <Typography variant="h2">{c.item}</Typography>
                   <Choice label={c.item} value={form.item} options={ITEMS.map((i) => ({ value: i, label: i }))}
@@ -142,8 +144,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                   <Choice label={c.target} value={at.target} options={TARGETS.map((x) => ({ value: x, label: x }))}
                           onChange={(target) => setAt({ target })} />
                 </Stack>
-                <Divider />
-                <Typography variant="subtitle2" component="h3">{c.kits}</Typography>
+                <Typography variant="subtitle2" component="h3" sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}>{c.kits}</Typography>
                 <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
                   {MATERIALS.map((m) => (
                     <NumberField key={m} label={m} value={form.kits[m]} placeholder="0"
@@ -155,23 +156,23 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
             </Card>
 
             <Card sx={cardPad}>
-              <Stack spacing={1.75} sx={{ height: "100%", justifyContent: "space-between" }}>
-                <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 2 }}>
-                  <Box>
-                    <Typography variant="note" component="h2">{c.now}</Typography>
+              <Stack spacing={{ xs: 1, sm: 1.75 }} sx={{ height: "100%", justifyContent: "space-between" }}>
+                <Box>
+                  <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", minHeight: { xs: 24, sm: 44 } }}>
+                    <Typography variant="h2">{c.now}</Typography>
+                    {request && plan.state !== "done" && (
+                      <Typography variant="muted" sx={{ whiteSpace: "nowrap" }}>{c.phase(`${shown.start.level} → ${shown.target}`)}</Typography>
+                    )}
+                  </Stack>
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mt: 1, py: { xs: 1, sm: 1.75 }, px: 1.5, borderRadius: 1,
+                    bgcolor: "color-mix(in srgb, var(--mui-palette-primary-main) 8%, var(--mui-palette-background-paper))" }}>
+                    <HomeRepairServiceOutlined color="primary" sx={{ fontSize: 30 }} />
                     <Typography variant="h1" component="p" data-testid="use-now"
-                                sx={{ fontSize: headline ? { xs: 22, md: 26 } : { xs: 26, md: 32 }, lineHeight: 1.3 }}>
-                      {headline ?? <>
-                        {c.use[0]}
-                        {plan.kit}
-                        {c.use[1]}
-                      </>}
+                                sx={{ fontSize: headline ? 20 : { xs: 20, sm: 24 }, lineHeight: 1.3 }}>
+                      {headline ?? <>{c.use[0]}{plan.kit}{c.use[1]}</>}
                     </Typography>
-                  </Box>
-                  {request && plan.state !== "done" && (
-                    <Typography variant="muted" sx={{ whiteSpace: "nowrap" }}>{c.phase(`${shown.start.level} → ${shown.target}`)}</Typography>
-                  )}
-                </Stack>
+                  </Stack>
+                </Box>
                 <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
                   {[
                     [c.count(at.target), ok ? c.items(n(plan.count, 1)) : numbers && plan.state === "no-kits" ? c.items(n(0)) : "—"],
@@ -184,52 +185,53 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                     </Stack>
                   ))}
                 </Box>
-                <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", justifyContent: "space-between", columnGap: 2, rowGap: 0.5,
-                                                         py: 1.5, borderTop: 1, borderBottom: 1, borderColor: "divider" }}>
+                <Box sx={{ borderTop: 1, borderColor: "divider", pt: { xs: 1, sm: 1.5 }, display: { xs: "flex", sm: "block" },
+                           alignItems: "center", flexWrap: "wrap", columnGap: 2 }}>
                   <Typography variant="muted">{c.usage}</Typography>
-                  <Stack direction="row" spacing={2}>
+                  <Stack direction="row" sx={{ mt: { sm: 0.75 }, flexGrow: 1, gap: 1.5, justifyContent: "space-between" }}>
                     {MATERIALS.map((m) => (
-                      <Typography key={m} variant="body2" sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                        <Box component="span" sx={{ fontWeight: 700 }}>{m}</Box>{" "}
-                        {request && plan.state !== "no-kits" ? n(Math.round(plan.kitsForThis[m])) : "—"}
+                      <Typography key={m} variant="body1" sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                        <Typography component="span" variant="muted">{m}</Typography>{" "}
+                        <strong>{request && plan.state !== "no-kits" ? n(Math.round(plan.kitsForThis[m])) : "—"}</strong>
                       </Typography>
                     ))}
                   </Stack>
+                </Box>
+              </Stack>
+            </Card>
+
+            <Card sx={{ ...cardPad, gridColumn: "1 / -1", [threeColumns]: { gridColumn: "auto" } }}>
+              <Stack spacing={{ xs: 1, sm: 1.5 }} sx={{ height: "100%", justifyContent: "space-between" }}>
+                <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", my: { xs: -0.5, sm: 0 } }}>
+                  <Typography variant="h2">{c.record}</Typography>
+                  <Button startIcon={<Undo />} disabled={!past.length} onClick={undo} sx={{ minHeight: 44, textTransform: "none" }}>{c.undo}</Button>
                 </Stack>
-                <Box>
-                  <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                    <Typography variant="subtitle2" component="h3">{c.record}</Typography>
-                    <Button startIcon={<Undo />} disabled={!past.length} onClick={undo} sx={{ minHeight: 44 }}>{c.undo}</Button>
-                  </Stack>
-                  <Stack spacing={1.5}>
-                    <Choice full label={c.used} value={only} onChange={(kit) => { setOnly(kit); setTimes("1"); }}
-                            options={[{ value: "auto", label: c.auto }, ...MATERIALS.map((m) => ({ value: m, label: m }))]} />
-                    <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)" }}>
-                      <NumberField label={c.times} value={times} onChange={setTimes} disabled={!ready || !steps.length}
-                        error={!ready || validRun ? null : steps.length ? c.range(1, String(steps.length)) : c.needTen} />
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="muted" sx={{ mb: 0.5 }}>{c.reached}</Typography>
-                        <TextField select size="small" fullWidth value={validRun ? attempts : ""}
-                          disabled={!ready || !steps.length} onChange={(e) => setTimes(String(e.target.value))}
-                          slotProps={{ select: { inputProps: { "aria-label": c.reached } }, input: { sx: { minHeight: 44 } } }}>
-                          <MenuItem value="" disabled>—</MenuItem>
-                          {steps.map(({ to }, i) => (
-                            <MenuItem key={i} value={i + 1}>{c.phase(to.level)} · {to.exp} {c.expHead}</MenuItem>
-                          ))}
-                        </TextField>
-                      </Box>
-                    </Box>
-                    <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap",
-                      "& button": { minHeight: 44, flex: "1 0 auto", whiteSpace: "nowrap", textTransform: "none" } }}>
-                      <Button variant="contained" disabled={!validRun} onClick={() => save("super")}>
-                        {c.super(validRun ? attempts : 1)}
-                      </Button>
-                      <Button variant="outlined" disabled={!validRun} onClick={() => save("normal")}>{c.normal}</Button>
-                    </Stack>
-                  </Stack>
-                  <Box role="status" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}>
-                    {said}
+                <Choice full label={c.used} value={only} onChange={(kit) => { setOnly(kit); setTimes("1"); }}
+                        options={[{ value: "auto", label: c.auto }, ...MATERIALS.map((m) => ({ value: m, label: m }))]} />
+                <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)" }}>
+                  <NumberField label={c.times} value={times} onChange={setTimes} disabled={!ready || !steps.length}
+                    error={!ready || validRun ? null : steps.length ? c.range(1, String(steps.length)) : c.needTen} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="muted" sx={{ mb: 0.5 }}>{c.reached}</Typography>
+                    <TextField select size="small" fullWidth value={validRun ? attempts : ""}
+                      disabled={!ready || !steps.length} onChange={(e) => setTimes(String(e.target.value))}
+                      slotProps={{ select: { inputProps: { "aria-label": c.reached } }, input: { sx: { minHeight: 44 } } }}>
+                      <MenuItem value="" disabled>—</MenuItem>
+                      {steps.map(({ to }, i) => (
+                        <MenuItem key={i} value={i + 1}>{c.phase(to.level)} · {to.exp} {c.expHead}</MenuItem>
+                      ))}
+                    </TextField>
                   </Box>
+                </Box>
+                <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap",
+                  "& button": { minHeight: 44, flex: "1 0 auto", whiteSpace: "nowrap", textTransform: "none" } }}>
+                  <Button variant="contained" disabled={!validRun} onClick={() => save("super")}>
+                    {c.super(validRun ? attempts : 1)}
+                  </Button>
+                  <Button variant="outlined" disabled={!validRun} onClick={() => save("normal")}>{c.normal}</Button>
+                </Stack>
+                <Box role="status" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}>
+                  {said}
                 </Box>
               </Stack>
             </Card>

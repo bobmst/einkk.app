@@ -90,24 +90,26 @@ export default memo(function KitChart({ cells, now, request, current, c }: {
   };
 
   return (
-    <Card sx={{ containerType: "inline-size", p: { xs: 2, md: 2.5 } }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+    <Card sx={{ containerType: "inline-size", p: 2 }}>
+      <Box sx={{ display: "grid", alignItems: "center", gridTemplateColumns: "1fr auto", columnGap: 1, mb: 1,
+                 [WIDE]: { gridTemplateColumns: "auto 1fr auto", columnGap: 3, mb: 1.5 } }}>
         <Typography variant="h2">{c.table}</Typography>
-        <Choice label={c.table} value={view} onChange={viewStore.set}
-                options={[{ value: "icons", label: c.icons }, { value: "percent", label: c.percent }]} />
-      </Stack>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between", minHeight: 44, my: 0.5 }}>
-        <Box>
+        <Box sx={{ [WIDE]: { gridColumn: 3, gridRow: 1 } }}>
+          <Choice label={c.table} value={view} onChange={viewStore.set}
+                  options={[{ value: "icons", label: c.icons }, { value: "percent", label: c.percent }]} />
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ gridColumn: "1 / -1", alignItems: "center", justifyContent: "space-between",
+                                                minHeight: 44, [WIDE]: { gridColumn: 2, gridRow: 1 } }}>
           <Typography variant="muted" component="div" sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
             {LEGEND.map((m) => (
-              <span key={m}><span style={{ color: COLORS[m] }}><Sign mark={m} /></span> {c.marks[m]}</span>
+              <span key={m} style={{ whiteSpace: "nowrap" }}><span style={{ color: COLORS[m] }}><Sign mark={m} /></span> {c.marks[m]}</span>
             ))}
           </Typography>
-        </Box>
-        {current && level !== null && (
-          <Button onClick={find} sx={{ minHeight: 44, flexShrink: 0, textTransform: "none" }}>{c.goTo(level)}</Button>
-        )}
-      </Stack>
+          {current && level !== null && (
+            <Button onClick={find} sx={{ minHeight: 44, flexShrink: 0, textTransform: "none" }}>{c.goTo(level)}</Button>
+          )}
+        </Stack>
+      </Box>
       <Box sx={{ mb: 1, [WIDE]: { display: "none" } }}>
         <Choice full label={c.level} value={stage} onChange={(s) => setPicked({ stage: s, own })}
                 options={STAGES.map((s) => ({ value: s, label: c.phase(`${s * 5}–${s * 5 + 4}`) }))} />
