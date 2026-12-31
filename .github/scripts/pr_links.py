@@ -7,6 +7,7 @@ Internal tickets live in the private solo_raid_predict, for website work too.
 - A PR's ticket is the first `Closes / Fixes / Resolves / Part of / Refs owner/repo#n` in its
   description naming its own repo or solo_raid_predict; else the number in its branch
   (`<who>/<release>/US<n>/...` or `DE<n>`), else the first such `#n`, both in its own repo.
+  A branch number the description also gives as a short `Closes #n` stays the PR's own ticket.
 - On the PR: `Ticket: #n` goes on top of the description when it doesn't mention #n.
 - On the ticket: one marked comment lists every PR for it, with its state, kept up to date.
 - A solo_raid_predict ticket lists the PRs of both repos; if either can't be read, nothing is
@@ -63,11 +64,13 @@ def find_ticket(pr: dict, repo: str) -> Ticket | None:
     """The ticket of a PR in `repo`. A full reference to a third repo is ignored, and so is one
     from the tracker to the site: a private PR must never be listed on a public issue."""
     body = pr.get("body") or ""
+    n = ticket_number(pr["head"]["ref"], body)
+    if BRANCH_TICKET.search(pr["head"]["ref"]) and str(n) in BODY_TICKET.findall(body):
+        return Ticket(repo, n)      # `Closes #80` on a US80 branch: the number is this repo's own
     for m in FULL_TICKET.finditer(body):
         for known in (repo, TRACKER):
             if m.group(1).lower() == known.lower():
                 return Ticket(known, int(m.group(2)))
-    n = ticket_number(pr["head"]["ref"], body)
     return None if n is None else Ticket(repo, n)
 
 
@@ -113,7 +116,7 @@ class GitHub:
 
     def pages(self, path: str) -> list[dict]:
         out = self._run(["--paginate", f"repos/{self.repo}/{path}", "--jq", ".[] | @json"])
-        return [json.loads(line) for line in out.splitlines() if line.strip()]
+        return [json.loads(line) for line in out.split("\n") if line.strip()]
 
     def send(self, method: str, path: str, data: dict | None):
         if data is None:
