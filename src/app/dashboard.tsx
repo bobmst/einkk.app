@@ -510,7 +510,7 @@ export default function Dashboard() {
           every card up. */}
       {data && shownAt !== null && frozenAt() === null && (failed || stale) && (
         <Box data-testid="visit-status" sx={{
-          position: "fixed", left: "calc(var(--nav-width, 0px) + 16px)", right: 16, bottom: 16, zIndex: "snackbar",
+          position: "fixed", left: 16, right: 16, bottom: 16, zIndex: "snackbar",
           display: "flex", justifyContent: "center", pointerEvents: "none",
         }}>
           {failed ? (

@@ -18,10 +18,8 @@ import Typography from "@mui/material/Typography";
 import { useColorScheme } from "@mui/material/styles";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
-import HandymanOutlined from "@mui/icons-material/HandymanOutlined";
 import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
-import ShowChart from "@mui/icons-material/ShowChart";
 import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { HTML_LANG, LANG_NAMES, LANGS, langStore, text, type Lang, type Text } from "@/lib/i18n";
 import { navStore } from "@/lib/nav";
@@ -100,8 +98,8 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
     return () => wide?.removeEventListener("change", close);
   }, []);
   const links = [
-    { page: "raid", href: "/", label: t.navRaid, icon: <ShowChart /> },
-    { page: "collection", href: "/tools/collection", label: t.navCollection, icon: <HandymanOutlined /> },
+    { page: "raid", href: "/", label: t.navRaid },
+    { page: "collection", href: "/tools/collection", label: t.navCollection },
   ];
   const panel = (phone: boolean) => (
     <>
@@ -120,8 +118,7 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
           <ListItemButton key={l.page} component="a" href={l.href} selected={page === l.page}
                           aria-current={page === l.page ? "page" : undefined}
                           sx={{ color: page === l.page ? "primary.main" : "text.primary", minHeight: 48 }}>
-            {l.icon}
-            <Typography variant="body2" sx={{ ml: 2, fontWeight: page === l.page ? 700 : 400 }}>{l.label}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: page === l.page ? 700 : 400 }}>{l.label}</Typography>
           </ListItemButton>
         ))}
       </List>
@@ -138,10 +135,10 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
       <title>{`${t.siteName} — ${page === "raid" ? RAID_TITLE : tagline}`}</title>
       <GlobalStyles styles={{
         "@media (min-width: 900px)": {
-          html: { "--nav-width": "272px" },
-          'html[data-nav="closed"]': { "--nav-width": "56px" },
+          html: { "--nav-width": "56px" },
+          'html[data-nav="open"]': { "--nav-width": "272px" },
           body: { paddingLeft: "var(--nav-width)" },
-          'html[data-nav="closed"] .nav-label, html:not([data-nav="closed"]) .nav-closed': { display: "none" },
+          'html:not([data-nav="open"]) .nav-label, html[data-nav="open"] .nav-closed': { display: "none" },
         },
       }} />
       <Drawer variant="permanent" sx={{ display: { xs: "none", md: "block" },

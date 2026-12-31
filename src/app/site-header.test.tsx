@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The sidebar on a computer: open until the player closes it, and remembered; the phone's top bar
+// The sidebar on a computer: closed until the player opens it, and remembered; the phone's top bar
 // has the language and theme icons. jsdom draws no media query, so both sets are in the page here.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,27 +30,26 @@ function open(lang: Lang = "en", page: "raid" | "collection" = "raid") {
 const sidebar = () => host.querySelector(".MuiDrawer-root")!;
 const toggle = () => sidebar().querySelector<HTMLButtonElement>('[aria-label="Navigation"]')!;
 
-it("is open on the first visit, with nothing stored", () => {
+it("is closed on the first visit, with nothing stored", () => {
   open();
-  expect(navStore.get()).toBe(true);
-  expect(toggle().getAttribute("aria-expanded")).toBe("true");
-  expect([...sidebar().querySelectorAll("nav a")].map((a) => [a.getAttribute("href"), a.querySelectorAll("svg").length]))
-    .toEqual([["/", 1], ["/tools/collection", 1]]);
+  expect(navStore.get()).toBe(false);
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect([...sidebar().querySelectorAll("nav a")].map((a) => a.getAttribute("href"))).toEqual(["/", "/tools/collection"]);
   expect(localStorage.getItem("site.nav")).toBeNull();
 });
 
-it("remembers being closed, and the next visit has it before the page draws", () => {
+it("remembers being open, and the next visit has it before the page draws", () => {
   open();
   act(() => toggle().click());
-  expect(toggle().getAttribute("aria-expanded")).toBe("false");
-  expect(html.dataset.nav).toBe("closed");
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(html.dataset.nav).toBe("open");
   unmount();
   delete html.dataset.nav;
   open();
-  expect(html.dataset.nav).toBe("closed");
-  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect(html.dataset.nav).toBe("open");
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
   act(() => toggle().click());
-  expect(localStorage.getItem("site.nav")).toBe("open");
+  expect(localStorage.getItem("site.nav")).toBe("closed");
 });
 
 it("has language and theme in the top bar too, and both work", () => {

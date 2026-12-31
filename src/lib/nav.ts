@@ -1,10 +1,10 @@
 // Whether the sidebar is open on a computer. The answer is an attribute of <html>, so that the page
 // has its final width at the first paint: a script in the layout sets it before anything is drawn,
-// and the CSS (src/app/site-header.tsx) and the store below both read it. Without it, it is open.
+// and the CSS (src/app/site-header.tsx) and the store below both read it. Without it, it is closed.
 const KEY = "site.nav";
 
 /** Run in the page before its first paint (src/app/layout.tsx). */
-export const NAV_SCRIPT = `try{if(localStorage.getItem("${KEY}")==="closed")document.documentElement.dataset.nav="closed"}catch{}`;
+export const NAV_SCRIPT = `try{if(localStorage.getItem("${KEY}")==="open")document.documentElement.dataset.nav="open"}catch{}`;
 
 const listeners = new Set<() => void>();
 export const navStore = {
@@ -12,8 +12,8 @@ export const navStore = {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
   },
-  get: () => document.documentElement.dataset.nav !== "closed",
-  server: () => true,
+  get: () => document.documentElement.dataset.nav === "open",
+  server: () => false,
   set(open: boolean) {
     const value = open ? "open" : "closed";
     document.documentElement.dataset.nav = value;

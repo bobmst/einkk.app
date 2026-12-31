@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={roboto.variable} suppressHydrationWarning>
       <body>
-        {/* before the first paint: a closed sidebar never shows open first */}
+        {/* before the first paint: an open sidebar never shows closed first */}
         <script dangerouslySetInnerHTML={{ __html: NAV_SCRIPT }} />
         <InitColorSchemeScript attribute="class" />
         <AppRouterCacheProvider>
