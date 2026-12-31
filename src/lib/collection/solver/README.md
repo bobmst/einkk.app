@@ -6,11 +6,7 @@
 
 Changes made here:
 
-- `optimizer.ts` takes `fresh`: one unit can be the item at hand plus that many items from level 0. With 0, the
-  default, it answers exactly what it answered before. `../plan.ts` says why. `known` starts it from the policies
-  of a nearby solution; the test for the optimum is the same.
-- `optimizer.ts` also returns the policies it mixed (`mix`), the kits' prices (`prices`) and the usage of the
-  item at hand and of one from level 0 (`startUsage`, `freshUsage`). The table and the chance to finish read them. It always works out every level,
-  not only those from `start` up.
+- `optimizer.ts` also returns the policies it mixed (`mix`) and the kits' prices (`prices`). The table and the
+  chance to finish read them.
 - Left out: the engine wrapper (cache, shortage estimate), the ruleset validator, and everything outside
   `src/core/`. Rules are constants here (`../rules.ts`), checked by `../collection.test.ts`.

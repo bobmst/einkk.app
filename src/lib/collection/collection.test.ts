@@ -1,8 +1,8 @@
 // The collection planner's numbers against three independent references: SHIKI1255's own planner,
-// scipy's linear programming (the "LP" values, 2026-12-30), and the averages players publish.
+// scipy's linear programming (the "LP" values, 2026-12-31), and the averages players publish.
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_KITS, MARKS, MATERIALS, exactScores, plan, recordRun, rowOf, runOf, table, work,
+  DEFAULT_KITS, MARKS, MATERIALS, exactScores, kitsNow, plan, recordRun, rowOf, runOf, table, work,
   type Cell, type Material, type Request, type Row,
 } from "./plan";
 import LP from "./lp-scores.json";
@@ -52,42 +52,53 @@ describe("how many items a stock finishes", () => {
     ["SR", 0, 0, 15, [3000, 1000, 500], 12.163024],
     ["SR", 0, 0, 15, [2000, 500, 100], 5.322698],        // 5.32
     ["SR", 0, 0, 15, [500, 500, 500], 7.001487],
-    ["SR", 7, 1200, 15, [300, 70, 40], 1.428948],
-    ["SR", 7, 1200, 15, [2000, 500, 100], 5.737677],
-    ["SR", 7, 1200, 15, [0, 0, 200], 2.153649],
-    ["SR", 7, 1200, 15, [100, 30, 10], 0.56832],         // short: this item only
-    ["SR", 7, 1200, 10, [300, 70, 40], 2.401801],
-    ["SR", 14, 0, 15, [300, 70, 40], 1.925955],
-    ["SR", 14, 0, 15, [6000, 2000, 1000], 25.243299],
-    ["SR", 14, 0, 15, [50, 10, 0], 1.010587],
+    ["SR", 7, 1200, 15, [300, 70, 40], 1.733684],
+    ["SR", 7, 1200, 15, [2000, 500, 100], 9.044879],
+    ["SR", 7, 1200, 15, [0, 0, 200], 3.089233],
+    ["SR", 7, 1200, 15, [100, 30, 10], 0.56832],
+    ["SR", 7, 1200, 10, [300, 70, 40], 5.844924],
+    ["SR", 14, 0, 15, [300, 70, 40], 11.173461],
+    ["SR", 14, 0, 15, [6000, 2000, 1000], 272.574712],
+    ["SR", 14, 0, 15, [50, 10, 0], 1.114728],
     ["SR", 14, 0, 15, [40, 0, 0], 0.503709],
-    ["SR", 3, 500, 5, [300, 0, 0], 2.072156],
+    ["SR", 3, 500, 5, [300, 0, 0], 3.628535],
     ["R", 0, 0, 15, [300, 70, 40], 4.429368],
-    ["R", 7, 400, 15, [300, 70, 40], 4.837209],
+    ["R", 7, 400, 15, [300, 70, 40], 7.449773],
     ["R", 7, 400, 15, [60, 0, 0], 0.596168],
-    ["R", 10, 0, 15, [2000, 500, 100], 24.77199],
-    ["R", 2, 300, 10, [100, 30, 10], 2.383136],
+    ["R", 10, 0, 15, [2000, 500, 100], 66.935677],
+    ["R", 2, 300, 10, [100, 30, 10], 2.579742],
   ] as const)("%s item %i/%i to %i with %j: LP %f", (item, level, exp, target, [r, sr, ssr], lp) => {
     expect(plan(ask(item, level, exp, target, kits(r, sr, ssr))).count).toBeCloseTo(lp, 5);
   });
 
-  it("has no jump where the stock covers exactly this item", () => {
-    // only R kits from 14/0: this item takes 7.94 upgrades on average, so 7 is short and 8 is enough
-    const at = (n: number) => plan(ask("SR", 14, 0, 15, kits(n * 10, 0, 0)));
-    const one = at(5000).kitsForThis.R / 10;
-    expect(at(7).count).toBeCloseTo(7 / one, 6);
-    expect(at(8).count).toBeCloseTo(1 + (8 - one) / 86.06, 3);
-    // a whole ladder of stocks: never down, and no step larger than one upgrade is worth
-    for (const [level, item] of [[14, "SR"], [7, "SR"], [7, "R"]] as const) {
-      let last = 0;
-      for (let n = 1; n <= 60; n++) {
-        const count = plan(ask(item, level, 0, 15, kits(n * 10, 20, 10))).count;
-        expect(count).toBeGreaterThanOrEqual(last - 1e-9);
-        if (n > 1) expect(count - last).toBeLessThan(0.15);
-        last = count;
-      }
+  it("every item starts where this one is: twice the stock finishes twice as many", () => {
+    for (const [item, level, exp] of [["SR", 14, 0], ["SR", 7, 1200], ["R", 7, 400]] as const) {
+      const at = (k: number) => plan(ask(item, level, exp, 15, kits(300 * k, 70 * k, 40 * k)));
+      expect(at(2).count).toBeCloseTo(at(1).count * 2, 6);
+      expect(at(2).kitsForThis.SR).toBeCloseTo(at(1).kitsForThis.SR, 6);
     }
-  }, 60_000);
+  });
+});
+
+describe("the stock the owner checked in the game's planner: SR item to 15 with 424/436/293", () => {
+  // counts and kits are SHIKI1255's planner's and scipy's, 2026-12-31
+  it.each([
+    [5, 0, "SR", 6.415204, 40], [5, 200, "SR", 6.455, 40], [8, 0, "SSR", 9.047114, 10],
+    [10, 0, "SSR", 11.88585, 10], [14, 0, "SSR", 54.994659, 10],
+  ] as const)("from %i/%i: %s, %f items, %i kits now", (level, exp, kit, count, now) => {
+    const w = work(ask("SR", level, exp, 15, kits(424, 436, 293)));
+    expect(w.plan.kit).toBe(kit);
+    expect(w.plan.count).toBeCloseTo(count, 5);
+    expect(kitsNow(w.plan.run)).toBe(now);
+    // the item's own cell says the same, also from 10/0, where its mean leans to SR kits
+    expect(w.table[level * 3]).toMatchObject({ level, from: 0, ...w.plan.now });
+  });
+
+  it("from 5/0: the kits one item takes, and how good each kit is now", () => {
+    const p = plan(ask("SR", 5, 0, 15, kits(424, 436, 293)));
+    expect(MATERIALS.map((m) => p.kitsForThis[m].toFixed(1))).toEqual(["65.5", "67.0", "45.2"]);
+    expect(p.now!.pct).toEqual({ R: 95, SR: 100, SSR: 99 });
+  });
 });
 
 describe("the edges", () => {
@@ -95,7 +106,8 @@ describe("the edges", () => {
     for (const k of [kits(0, 0, 0), kits(9, 9, 9)]) {
       const w = work(ask(item, 3, 0, 15, k));
       expect(w.plan).toMatchObject({ state: "no-kits", count: 0, chance: 0 });
-      expect(w.table).toEqual(table(ask(item, 0, 0, 15, DEFAULT_KITS)));       // the default stock's
+      // the default stock's; there the first cell is the item's own
+      expect(w.table.slice(1)).toEqual(table(ask(item, 0, 0, 15, DEFAULT_KITS)).slice(1));
     }
   });
 
@@ -199,6 +211,15 @@ describe("the table", () => {
     }
   }, 60_000);
 
+  it("where the plan never comes, before the item's own phase, the best score is the best kit", () => {
+    for (const item of ITEMS) for (const k of [kits(424, 436, 293), kits(300, 70, 40), kits(0, 200, 50)]) {
+      const request = ask(item, 10, 0, 15, k), t = table(request), { cells } = exactScores(request);
+      t.forEach((c, i) => {
+        if (c.level < 10) expect(cells[i][c.main], `${item} ${c.level}/${c.from}`).toBeCloseTo(Math.max(...MATERIALS.map((m) => cells[i][m] ?? 0)), 6);
+      });
+    }
+  });
+
   it("leaves out a kit the player has fewer than 10 of", () => {
     const pcts = (target: Target, k: Request["kits"]) => table(ask("SR", 0, 0, target, k)).map((c) => c.pct);
     expect(pcts(15, kits(300, 70, 9)).every((r) => r.SSR === null && r.R !== null)).toBe(true);
@@ -233,12 +254,12 @@ function following(item: Item, k: Request["kits"], cells: Cell[]): number {
 }
 
 describe("a player who always takes the best mark", () => {
-  // worked out on their own by the design's check.mjs, 2026-12-30
+  // worked out on their own by the design's check_site.mjs, 2026-12-31
   it.each([
     ["SR", [300, 70, 40], 1.009, 0.876],
     ["SR", [6000, 2000, 1000], 24.326, 22.64],
     ["SR", [2000, 500, 100], 5.323, 5.263],
-    ["R", [300, 70, 40], 4.429, 3.724],
+    ["R", [300, 70, 40], 4.429, 3.86],
   ] as const)("%s item with %j: the plan %f, the table %f", (item, [r, sr, ssr], best, table) => {
     const k = kits(r, sr, ssr), w = work(ask(item, 0, 0, 15, k));
     expect(w.plan.count).toBeCloseTo(best, 3);
@@ -253,8 +274,11 @@ describe("recording results", () => {
   it("by plan takes the plan's kit at each step", () => {
     const run = runOf(r, null);
     expect(plan(r).run).toEqual(run);                         // the worker's own copy
-    expect(run.slice(0, 3).map((s) => s.kit)).toEqual(["SR", "SR", "R"]);
-    expect(after(r, null, 3, "normal")).toEqual({ start: { level: 7, exp: 2400 }, kits: kits(290, 50, 40) });
+    expect(run.slice(0, 3).map((s) => s.kit)).toEqual(["R", "R", "R"]);
+    expect(after(r, null, 3, "normal")).toEqual({ start: { level: 7, exp: 1800 }, kits: kits(270, 70, 40) });
+    const mixed = ask("SR", 5, 0, 15, kits(424, 436, 293));
+    expect(runOf(mixed, null).map((s) => s.kit).join(" ")).toBe("SR SR SR SR R R R R R");
+    expect(after(mixed, null, 5, "normal")).toEqual({ start: { level: 5, exp: 2200 }, kits: kits(414, 396, 293) });
   });
   it("one kit only, the last a super success: on to the next milestone, the rest dropped", () => {
     expect(after(r, "R", 5, "super")).toEqual({ start: { level: 10, exp: 0 }, kits: kits(250, 70, 40) });
@@ -265,12 +289,14 @@ describe("recording results", () => {
     expect(after(ask("R", 4, 900, 15, kits(60, 5, 0)), "R", 1, "normal")).toEqual({ start: { level: 5, exp: 0 }, kits: kits(50, 5, 0) });
     expect(after(ask("SR", 3, 2900, 15, kits(10, 0, 0)), "R", 1, "normal")!.start).toEqual({ level: 4, exp: 100 });
   });
-  it("stops at the next milestone, and when the kits run out", () => {
-    const run = runOf(r, null);
-    expect(run.at(-1)!.to).toEqual({ level: 10, exp: 0 });
-    expect(runOf(r, "SSR")).toHaveLength(4);                  // all 40 kits
-    expect(runOf(r, "SR").at(-1)!.to).toEqual({ level: 8, exp: 1700 });       // all 70: 3,500 EXP
-    expect([0, 1.5, 5].map((n) => after(r, "SSR", n, "normal"))).toEqual([null, null, null]);
+  it("stops at the next phase, as the game does, and when the kits run out", () => {
+    const many = ask("SR", 5, 0, 15, kits(424, 436, 293));
+    expect(MATERIALS.map((m) => runOf(many, m).length)).toEqual([15, 6, 3]);  // the game's own limits
+    expect(MATERIALS.map((m) => runOf({ ...many, item: "R" }, m).length)).toEqual([5, 2, 1]);
+    expect(runOf(r, null).at(-1)!.to).toEqual({ level: 8, exp: 0 });
+    expect(runOf(r, "SSR").at(-1)!.to).toEqual({ level: 8, exp: 200 });
+    expect(runOf(ask("SR", 7, 1200, 15, kits(0, 20, 0)), "SR").at(-1)!.to).toEqual({ level: 7, exp: 2200 });
+    expect([0, 1.5, 3].map((n) => after(r, "SSR", n, "normal"))).toEqual([null, null, null]);
     expect(runOf(ask("SR", 7, 1200, 15, kits(20, 0, 0)), "SR")).toEqual([]);
     for (const only of [null, ...MATERIALS]) {
       expect(runOf(ask("SR", 5, 0, 5, kits(10, 10, 10)), only)).toEqual([]);  // at the target

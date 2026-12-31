@@ -45,27 +45,37 @@ function enterTimes(value: string) {
 }
 
 it("records a result, uses 10 kits, and undoes it", () => {
-  open({ at: at("7", "1200"), kits: { R: "300", SR: "70", SSR: "40" } });
-  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a010");
-  expect(shown("count")).toBe("1.4");
-  expect(host.querySelector('tr[aria-current="true"]')!.textContent).toContain("1000–2000");
+  open({ at: at("5", "0"), kits: { R: "424", SR: "436", SSR: "293" } });
+  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a040");
+  expect(shown("count")).toBe("6.4");
+  expect(host.querySelector('tr[aria-current="true"]')!.textContent).toContain("0–1000");
+  expect(host.textContent).toContain("Avg. kits to Lv. 15");
   click("All normal");
-  expect(formStore.get().kits.SR).toBe("60");
-  expect(formStore.get().at.SR).toMatchObject({ level: "7", exp: "1700" });
+  expect(formStore.get().kits.SR).toBe("426");
+  expect(formStore.get().at.SR).toMatchObject({ level: "5", exp: "500" });
+  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a030");
   click("Super on #1");
   expect(formStore.get().at.SR).toMatchObject({ level: "10", exp: "0" });
+  expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
+  expect(shown("count")).not.toBe("6.4");
   click("Undo");
   click("Undo");
-  expect(formStore.get().kits.SR).toBe("70");
+  expect(formStore.get().kits.SR).toBe("436");
+  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a040");
+  expect(shown("count")).toBe("6.4");
   expect(button("Undo").disabled).toBe(true);
   expect(fetched).not.toHaveBeenCalled();
 });
 
 it("its own row agrees with what to use now, wherever in the row it is", () => {
-  // the row as a whole leans to SR kits here; at 400 EXP the plan has moved on to R kits
-  open({ item: "R", at: { ...DEFAULT_FORM.at, R: { level: "2", exp: "400", target: 15 } }, kits: { R: "200", SR: "30", SSR: "10" } });
-  expect(shown("use-now")).toBe("R Maintenance Kit ×\u00a010");
-  expect(host.querySelector('tr[aria-current="true"] td[data-top="true"]')!.getAttribute("data-kit")).toBe("R");
+  // the row as a whole leans to SR kits here; at 0 EXP the plan takes an SSR kit
+  open({ at: at("10", "0"), kits: { R: "424", SR: "436", SSR: "293" } });
+  expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
+  const best = () => host.querySelector('tr[aria-current="true"] td[data-top="true"]')!;
+  expect(best().getAttribute("data-kit")).toBe("SSR");
+  click("Percent");
+  expect(best().getAttribute("data-kit")).toBe("SSR");
+  expect(best().textContent).toBe("100%");
 });
 
 it("marks just the planned kit and records a batch of the chosen kit", () => {
@@ -73,7 +83,7 @@ it("marks just the planned kit and records a batch of the chosen kit", () => {
   expect(host.querySelectorAll('tr[aria-current="true"] td[data-top="true"]')).toHaveLength(1);
   const used = host.querySelector('[role="group"][aria-label="Kit used"]')!;
   act(() => used.querySelector<HTMLButtonElement>('button[value="SR"]')!.click());
-  enterTimes("21");
+  enterTimes("7");                                          // six SR kits reach the next phase
   expect(button("All normal").disabled).toBe(true);
   enterTimes("3");
   click("All normal");

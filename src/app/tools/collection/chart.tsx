@@ -9,7 +9,7 @@ import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import {
-  CELL_EXP, MATERIALS, type Cell, type Mark, type Request, type Row,
+  CELL_EXP, MATERIALS, type Cell, type Mark, type Request,
 } from "@/lib/collection/plan";
 import { RULES } from "@/lib/collection/rules";
 import { viewStore } from "@/lib/collection/store";
@@ -61,10 +61,8 @@ const TABLE = [
 ];
 const WIDE = "@container (min-width: 996px)";
 
-export default memo(function KitChart({ cells, now, request, current, c }: {
+export default memo(function KitChart({ cells, request, current, c }: {
   cells: Cell[];
-  /** The kits at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
-  now: Row | null;
   request: Request;
   /** Whether the request is what the fields say now: only then is the item's own cell marked. */
   current: boolean;
@@ -136,15 +134,14 @@ export default memo(function KitChart({ cells, now, request, current, c }: {
                     const cell = cells[lv * perLevel + part] as Cell | undefined;      // none past the target
                     const from = part * CELL_EXP[item], to = from + CELL_EXP[item];
                     const mine = current && lv === level && start.exp >= from && start.exp < to;
-                    const row = mine && now ? now : cell;
                     return (
                       <tr key={part} ref={mine ? here : undefined} tabIndex={mine ? -1 : undefined}
                           aria-current={mine || undefined}>
                         {part === 0 && <th scope="rowgroup" rowSpan={perLevel}>{lv}</th>}
                         <td>{from}–{to}</td>
                         {MATERIALS.map((m) => {
-                          const x = row?.pct[m] ?? null;                 // null: past the target, or no such kits
-                          const mark = row?.mark[m];
+                          const x = cell?.pct[m] ?? null;                 // null: past the target, or no such kits
+                          const mark = cell?.mark[m];
                           if (x === null || !mark) return <td key={m}>—</td>;
                           return (
                             <td key={m} aria-label={`${m}: ${c.marks[mark]}, ${x}%`} data-mark={mark}

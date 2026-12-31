@@ -29,9 +29,6 @@ export interface Solution {
   /** Added here: the policies mixed, and what one attempt with each kit costs at the optimum. */
   mix: { weight: number; policy: Policy }[];
   prices: number[];
-  /** Added here: what the item at `start` takes, and what one item from level 0 takes. */
-  startUsage: Amounts;
-  freshUsage: Amounts;
 }
 export interface Policy {
   values: Float64Array;
@@ -45,7 +42,7 @@ export interface Oracle {
   build(target: number, startIndex: number, allowed: number[], costs: number[], order: number[]): Policy;
   index(state: State): number;
 }
-export type Optimizer = (oracle: Oracle, request: SolveRequest, fresh?: number, known?: Policy[]) => Solution;
+export type Optimizer = (oracle: Oracle, request: SolveRequest) => Solution;
 export const zeroAmounts = (): Amounts => ({ R: 0, SR: 0, SSR: 0 });
 export const amounts = (get: (material: Material, index: number) => number): Amounts => ({
   R: get("R", 0), SR: get("SR", 1), SSR: get("SSR", 2),

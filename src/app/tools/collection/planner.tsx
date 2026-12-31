@@ -14,7 +14,7 @@ import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Undo from "@mui/icons-material/Undo";
-import { MATERIALS, recordRun, runOf, type Material, type Request } from "@/lib/collection/plan";
+import { MATERIALS, kitsNow, recordRun, runOf, type Material, type Request } from "@/lib/collection/plan";
 import { ITEMS, MAX_LEVEL, TARGETS } from "@/lib/collection/rules";
 import { MAX_KITS, formStore, maxExp, read, whole, type Field, type Form } from "@/lib/collection/store";
 import { collectionText } from "@/lib/collection/text";
@@ -195,7 +195,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                     <KitIcon kit={headline ? null : plan.kit} />
                     <Typography variant="h1" component="p" data-testid="use-now"
                                 sx={{ fontSize: headline ? 20 : { xs: 20, sm: 24 }, lineHeight: 1.3 }}>
-                      {headline ?? <>{c.use[0]}{plan.kit}{c.use[1]}</>}
+                      {headline ?? (plan.kit && c.use(plan.kit, n(kitsNow(plan.run))))}
                     </Typography>
                   </Stack>
                 </Box>
@@ -213,7 +213,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                 </Box>
                 <Box sx={{ borderTop: 1, borderColor: "divider", pt: { xs: 1, sm: 1.5 }, display: { xs: "flex", sm: "block" },
                            alignItems: "center", flexWrap: "wrap", columnGap: 2 }}>
-                  <Typography variant="muted">{c.usage}</Typography>
+                  <Typography variant="muted">{c.usage(at.target)}</Typography>
                   <Stack direction="row" sx={{ mt: { sm: 0.75 }, flexGrow: 1, gap: 1.5, justifyContent: "space-between" }}>
                     {MATERIALS.map((m) => (
                       <Typography key={m} variant="body1" sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
@@ -263,7 +263,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
             </Card>
           </Box>
 
-          <KitChart cells={table} now={plan.now} request={shown} c={c} current={request !== null} />
+          <KitChart cells={table} request={shown} c={c} current={request !== null} />
 
           <Typography variant="note" component="p" sx={{ textAlign: "center", pt: 1, pb: 2 }}>
             {c.methods}{" "}
