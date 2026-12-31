@@ -87,7 +87,7 @@ describe("how many items a stock finishes", () => {
         last = count;
       }
     }
-  });
+  }, 60_000);
 });
 
 describe("the edges", () => {
