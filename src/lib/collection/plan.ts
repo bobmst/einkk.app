@@ -341,8 +341,11 @@ function meansOf(item: Item, scores: Scores[]): Scores[] {
   });
 }
 
-/** The table's scores before they are rounded to percentages, for checking them against another solver. */
-export const cellScores = (request: Request): Scores[] => meansOf(request.item, scoresOf(request, solve(request).solution));
+/** The scores before they are rounded to percentages, in every state and in every cell: for checking them. */
+export function exactScores(request: Request): { states: Scores[]; cells: Scores[] } {
+  const states = scoresOf(request, solve(request).solution);
+  return { states, cells: meansOf(request.item, states) };
+}
 
 /** The first `n` upgrades of a run, recorded: the kits they took, and where the item is now. Null when the run is shorter. */
 export function recordRun({ item, start, target, kits }: Request, steps: Step[], n: number, result: "normal" | "super"):
