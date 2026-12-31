@@ -15,16 +15,16 @@ const roboto = Roboto({
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin(process.env)),
   title: {
-    default: "einkk.app — NIKKE Solo Raid border forecasts",
-    template: "%s | einkk.app",
+    default: "Einkk's Simulation Room — NIKKE Solo Raid border forecasts",
+    template: "%s | Einkk's Simulation Room",
   },
   description:
     "Per-server forecasts of the NIKKE Solo Raid ranking borders, with honest ranges, updated during the raid.",
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "einkk.app",
-    title: "einkk.app — NIKKE Solo Raid border forecasts",
+    siteName: "Einkk's Simulation Room",
+    title: "Einkk's Simulation Room — NIKKE Solo Raid border forecasts",
     description: "Top 3% border forecasts for every NIKKE server, updated during the Solo Raid.",
   },
   // the card's picture is src/app/opengraph-image.png (+ .alt.txt): Next adds og:image and its
@@ -38,6 +38,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={roboto.variable} suppressHydrationWarning>
       <body>
+        {/* Reserve the stored desktop width before the first paint, even before hydration. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("site.nav")==="open")document.documentElement.dataset.nav="open"}catch{}` }} />
         <InitColorSchemeScript attribute="class" />
         <AppRouterCacheProvider>
           <Providers>{children}</Providers>

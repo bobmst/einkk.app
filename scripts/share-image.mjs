@@ -46,7 +46,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
   <path d="${curve}" fill="none" stroke="${ACCENT}" stroke-opacity="0.16" stroke-width="92"/>
   <line x1="800" y1="236" x2="1160" y2="236" stroke="#e8f2ff" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="14 12"/>
   <path d="${curve}" fill="none" stroke="${ACCENT}" stroke-width="7" stroke-linecap="round" stroke-opacity="0.95"/>
-  <text x="80" y="208" font-family="${FONT}" font-size="148" font-weight="700" fill="#ffffff" letter-spacing="-2">einkk.app</text>
+  <text x="80" y="208" font-family="${FONT}" font-size="62" font-weight="700" fill="#ffffff" letter-spacing="-2">Einkk's Simulation Room</text>
   <text x="84" y="302" font-family="${FONT}" font-size="58" font-weight="500" fill="#cfe3fb">NIKKE Solo Raid border forecasts</text>
   <text x="84" y="398" font-family="${FONT}" font-size="40" font-weight="400" fill="${ACCENT}">One forecast for every server, with honest ranges</text>
   <g font-family="${FONT}">

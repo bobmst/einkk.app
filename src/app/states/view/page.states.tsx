@@ -116,7 +116,7 @@ export default function StateView() {
   }
   return (
     <>
-      {shown.collection ? <CollectionPlanner first={{ request: DEFAULT_REQUEST, work: work(DEFAULT_REQUEST) }} /> : <Dashboard />}
+      {shown.collection ? <CollectionPlanner initialTimes={shown.state.id === "collection-run" ? 3 : 1} first={{ request: DEFAULT_REQUEST, work: work(DEFAULT_REQUEST) }} /> : <Dashboard />}
       <Bar cell={shown.cell} state={shown.state} />
     </>
   );

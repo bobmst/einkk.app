@@ -45,23 +45,23 @@ for screen readers, present whenever a season is shown.
 ## The collection page (`/tools/collection`)
 
 Its keys are in `src/lib/collection/text.ts` and its code in `src/app/tools/collection/`. The header is the shared
-one, with `title` for the tagline; the home page's footer isn't on it. Always shown: `item`, `level`, `exp`,
+one, with `title` in the browser tab; the home page's footer isn't on it. Always shown: `item`, `level`, `exp`,
 `target`, `kits`, `now`, `count`, `chance`, `usage`, `record`, `normal`, `super`, `undo`, `table`, `icons`,
 `percent`, `methods`.
 
 | State | When (code path) | Keys shown |
 |---|---|---|
-| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for the sample stock. | `noKits`, `sample`, `rFirst`, `marks`, `goTo` |
+| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for the sample stock. | `noKits`, `marks`, `goTo` |
 | `collection-plan` | A stock and an unfinished item. | `use`, `items`, `about`, `marks`, `goTo` |
-| `collection-percent` | The same, the chart in percent. | as above, `efficiency` instead of `marks` |
-| `collection-two-best` | Two kits score 100% at this EXP: both are named and framed, and the player picks the one used. No SSR kits: that column shows —. | as `collection-plan`, `used` |
-| `collection-target-10` | A target below 15: `count` and `chance` name it; the chart shows — past it. | `rFirst` (SR item below level 5) |
+| `collection-percent` | The same, the chart in percent. | as above |
+| `collection-run` | Three attempts selected. Change the kit, attempt count or destination, then record and undo. | `used`, `auto`, `times`, `reached` |
+| `collection-target-10` | A target below 15: `count` names it; the chart shows — past it. | `count`, `chance` |
 | `collection-r-item` | An R item: two rows a level. | as `collection-plan` |
-| `collection-few-kits` | Some kits, but under 10 of each. | `needTen`, `sample` |
+| `collection-few-kits` | Some kits, but under 10 of each. | `needTen` |
 | `collection-done` | The level is at or past the target. | `done` |
-| `collection-invalid` | A field out of range (`wrong`): the chart keeps the last valid input. | `invalid`, `range`, `steps`, `lastInput` |
+| `collection-invalid` | A field out of range (`wrong`): the chart keeps the last valid input. | `invalid`, `range`, `steps` |
 
-`recorded` is for screen readers only, after a result is recorded.
+After a batch, a live region announces the new phase and EXP. Undo restores the entire batch.
 
 ## Keys reached by using the page
 

@@ -20,10 +20,10 @@ import { pathFrom, shown, signedPct } from "@/lib/grading";
 import type { HistoryEntry, Server } from "@/lib/outbox";
 import Measured from "./measured";
 
-const HIT = "#009e73";                 // Okabe–Ito bluish green / vermillion: told apart under colour blindness
-const MISS = "#d55e00";
-const NONE = "#8a8f98";
-const AVERAGE = "#0072b2";             // Okabe–Ito blue: the whole-path mean, unsigned
+const HIT = "var(--mui-palette-success-main)";
+const MISS = "var(--mui-palette-error-main)";
+const NONE = "var(--rating-none)";
+const AVERAGE = "var(--mui-palette-primary-main)";
 
 const signed = (v: number | null) => (v === null ? null : `${v > 0 ? "+" : ""}${v}%`);
 

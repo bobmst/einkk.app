@@ -45,10 +45,17 @@ const secondary = (from: "overline" | "caption" | "body2" | "body1"): React.CSSP
 const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
-    light: { palette: { primary: { main: "#0070D7" }, background: { default: "#f6f7f9" } } },
+    light: {
+      palette: {
+        primary: { main: "#0070D7" },
+        success: { main: "#007047" }, error: { main: "#bb3036" },
+        background: { default: "#f6f7f9" },
+      },
+    },
     dark: {
       palette: {
         primary: { main: "#4da3ff" },
+        success: { main: "#60dc99" }, error: { main: "#ff9292" },
         background: { default: "#0d1014", paper: "#161a20" },
       },
     },
@@ -64,6 +71,10 @@ const theme = createTheme({
     mutedLarge: secondary("body1"),
   },
   components: {
+    MuiCssBaseline: { styleOverrides: {
+      ":root": { "--rating-good": "#805f00", "--rating-none": "#606975" },
+      "html.dark": { "--rating-good": "#ffda55", "--rating-none": "#aab1bb" },
+    } },
     MuiCard: { defaultProps: { variant: "outlined" } },
     MuiButton: { defaultProps: { disableElevation: true } },
     // each role keeps the element of the variant it is built from

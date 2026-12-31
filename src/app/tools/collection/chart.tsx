@@ -8,15 +8,13 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import type { Theme } from "@mui/material/styles";
 import {
-  CELL_EXP, DEFAULT_KITS, MATERIALS, markOf, percents, type Cell, type Mark, type Request, type Scores,
+  CELL_EXP, MATERIALS, type Cell, type Mark, type Request, type Row,
 } from "@/lib/collection/plan";
 import { RULES } from "@/lib/collection/rules";
 import { viewStore } from "@/lib/collection/store";
 import type { CollectionText } from "@/lib/collection/text";
 import Choice from "./choice";
-import { kitColor } from "./kit-colors";
 
 // drawn, not typed: fonts disagree on how big ◎ ○ △ × are, and some fill the ◎
 const SHAPES: Record<Mark, ReactNode> = {
@@ -36,6 +34,10 @@ const Sign = ({ mark }: { mark: Mark }) => (
 const LEGEND: Mark[] = ["best", "good", "usable", "avoid"];
 const STAGES = [0, 1, 2];
 // One style for the whole table and plain cells in it: 675 styled cells took a slow phone over 100 ms.
+const colors: Record<Mark, string> = {
+  best: "var(--mui-palette-success-main)", good: "var(--rating-good)",
+  usable: "var(--mui-palette-error-main)", avoid: "var(--rating-none)",
+};
 const TABLE = [
   {
     width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: 13, textAlign: "center",
@@ -54,19 +56,17 @@ const TABLE = [
       "&:focus-visible": { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main)" },
     },
   },
-  ...MATERIALS.map((m) => (theme: Theme) => ({ [`& .${m}`]: kitColor(m)(theme) })),
+  ...LEGEND.map((m) => ({ [`& td[data-mark="${m}"]`]: { color: colors[m] } })),
 ];
-const WIDE = "@media (min-width: 1050px)";
+const WIDE = "@container (min-width: 996px)";
 
-export default memo(function KitChart({ cells, now, request, current, note, c }: {
+export default memo(function KitChart({ cells, now, request, current, c }: {
   cells: Cell[];
   /** The scores at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
-  now: Scores | null;
+  now: Row | null;
   request: Request;
   /** Whether the request is what the fields say now: only then is the item's own cell marked. */
   current: boolean;
-  /** What the chart is for, when not the player's own stock: "sample", or a line to show. */
-  note: string | null;
   c: CollectionText;
 }) {
   const view = useSyncExternalStore(viewStore.subscribe, viewStore.get, viewStore.server);
@@ -89,7 +89,7 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
   };
 
   return (
-    <Card sx={{ p: { xs: 2, md: 2.5 } }}>
+    <Card sx={{ containerType: "inline-size", p: { xs: 2, md: 2.5 } }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
         <Typography variant="h2">{c.table}</Typography>
         <Choice label={c.table} value={view} onChange={viewStore.set}
@@ -98,15 +98,10 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between", minHeight: 44, my: 0.5 }}>
         <Box>
           <Typography variant="muted" component="div" sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
-            {view === "percent" ? c.efficiency : LEGEND.map((m) => (
-              <span key={m}><Sign mark={m} /> {c.marks[m]}</span>
+            {LEGEND.map((m) => (
+              <span key={m}><span style={{ color: colors[m] }}><Sign mark={m} /></span> {c.marks[m]}</span>
             ))}
           </Typography>
-          {note !== null && (
-            <Typography variant="note" component="p">
-              {note === "sample" ? c.sample(MATERIALS.map((m) => DEFAULT_KITS[m]).join("/")) : note}
-            </Typography>
-          )}
         </Box>
         {current && level !== null && (
           <Button onClick={find} sx={{ minHeight: 44, flexShrink: 0, textTransform: "none" }}>{c.goTo(level)}</Button>
@@ -129,7 +124,7 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
                 <tr>
                   <th scope="col" aria-label={c.level} style={{ width: "14%" }}>{c.phaseHead}</th>
                   <th scope="col" aria-label={c.exp} style={{ width: "32%" }}>{c.expHead}</th>
-                  {MATERIALS.map((m) => <th key={m} scope="col" className={m} style={{ width: "18%" }}>{m}</th>)}
+                  {MATERIALS.map((m) => <th key={m} scope="col" style={{ width: "18%" }}>{m}</th>)}
                 </tr>
               </thead>
               {Array.from({ length: 5 }, (_, i) => s * 5 + i).map((lv) => (
@@ -138,20 +133,19 @@ export default memo(function KitChart({ cells, now, request, current, note, c }:
                     const cell = cells[lv * perLevel + part] as Cell | undefined;      // none past the target
                     const from = part * CELL_EXP[item], to = from + CELL_EXP[item];
                     const mine = current && lv === level && start.exp >= from && start.exp < to;
-                    const scores = mine && now ? now : cell?.scores;
-                    const pct = scores && percents(scores);
+                    const row = mine && now ? now : cell;
                     return (
                       <tr key={part} ref={mine ? here : undefined} tabIndex={mine ? -1 : undefined}
                           aria-current={mine || undefined}>
                         {part === 0 && <th scope="rowgroup" rowSpan={perLevel}>{lv}</th>}
                         <td>{from}–{to}</td>
                         {MATERIALS.map((m) => {
-                          const x = pct?.[m] ?? null;                 // null: past the target, or no such kits
-                          if (x === null) return <td key={m}>—</td>;
-                          const mark = markOf(x);
+                          const x = row?.pct[m] ?? null;                 // null: past the target, or no such kits
+                          const mark = row?.mark[m];
+                          if (x === null || !mark) return <td key={m}>—</td>;
                           return (
                             <td key={m} aria-label={`${m}: ${c.marks[mark]}, ${x}%`} data-mark={mark}
-                                data-top={x === 100} className={mark === "avoid" ? undefined : m}>
+                                data-top={mark === "best"} data-kit={m}>
                               {view === "icons" ? <Sign mark={mark} /> : `${x}%`}
                             </td>
                           );

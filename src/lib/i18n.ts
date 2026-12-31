@@ -1108,3 +1108,11 @@ export const serverStore = {
   },
   fallback: (lang: Lang): Server => DEFAULT_SERVER[lang],
 };
+
+export const siteNames: Record<Lang, string> = {
+  en: "Einkk's Simulation Room", ja: "Einkkのシミュレーションルーム", ko: "Einkk의 시뮬레이션 룸",
+  zhs: "英克的模拟室", zht: "英克的模擬室", es: "Sala de simulación de Einkk",
+};
+export const navigation: Record<Lang, string> = {
+  en: "Navigation", ja: "メニュー", ko: "메뉴", zhs: "导航", zht: "導覽", es: "Navegación",
+};

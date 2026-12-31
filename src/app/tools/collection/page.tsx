@@ -9,7 +9,7 @@ const description = "Which Maintenance Kit to use now, how many Collection Items
 export const metadata: Metadata = {
   title,
   description,
-  openGraph: { type: "website", url: "/tools/collection", siteName: "einkk.app", title, description },
+  openGraph: { type: "website", url: "/tools/collection", siteName: "Einkk's Simulation Room", title: `Einkk's Simulation Room — ${title}`, description },
 };
 
 // A static page: everything is worked out in the browser, with no /api request (docs/ARCHITECTURE.md).
