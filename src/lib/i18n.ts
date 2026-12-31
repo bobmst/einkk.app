@@ -54,6 +54,8 @@ const ELEMENTS: Record<Lang, Record<Element, string>> = {
 };
 
 const en = {
+  siteName: "Einkk's Simulation Room",
+  navigation: "Navigation",
   tagline: "NIKKE Solo Raid border forecasts",
   navRaid: "Raid forecast",
   navCollection: "Collection",
@@ -217,6 +219,8 @@ export type Text = typeof en;
 
 const ja: Text = {
   ...en,
+  siteName: "Einkkのシミュレーションルーム",
+  navigation: "メニュー",
   tagline: "NIKKE ソロレイド ボーダー予測",
   navRaid: "レイド予測",
   navCollection: "コレクション強化",
@@ -378,6 +382,8 @@ const ja: Text = {
 
 const ko: Text = {
   ...en,
+  siteName: "Einkk의 시뮬레이션 룸",
+  navigation: "메뉴",
   tagline: "NIKKE 솔로 레이드 커트라인 예측",
   navRaid: "레이드 예측",
   navCollection: "소장품 강화",
@@ -539,6 +545,8 @@ const ko: Text = {
 
 const zhs: Text = {
   ...en,
+  siteName: "英克的模拟室",
+  navigation: "导航",
   tagline: "NIKKE 个人突袭分数线预测",
   navRaid: "突袭预测",
   navCollection: "收藏品升级",
@@ -700,6 +708,8 @@ const zhs: Text = {
 
 const zht: Text = {
   ...zhs,
+  siteName: "英克的模擬室",
+  navigation: "導覽",
   tagline: "NIKKE 個人突襲分數線預測",
   navRaid: "突襲預測",
   navCollection: "收藏品升級",
@@ -858,6 +868,8 @@ const zht: Text = {
 
 const es: Text = {
   ...en,
+  siteName: "Sala de simulación de Einkk",
+  navigation: "Navegación",
   tagline: "Previsiones de cortes de NIKKE Solo Raid",
   navRaid: "Predicción",
   navCollection: "Coleccionables",
@@ -1107,12 +1119,4 @@ export const serverStore = {
     serverListeners.forEach((listener) => listener());
   },
   fallback: (lang: Lang): Server => DEFAULT_SERVER[lang],
-};
-
-export const siteNames: Record<Lang, string> = {
-  en: "Einkk's Simulation Room", ja: "Einkkのシミュレーションルーム", ko: "Einkk의 시뮬레이션 룸",
-  zhs: "英克的模拟室", zht: "英克的模擬室", es: "Sala de simulación de Einkk",
-};
-export const navigation: Record<Lang, string> = {
-  en: "Navigation", ja: "メニュー", ko: "메뉴", zhs: "导航", zht: "導覽", es: "Navegación",
 };

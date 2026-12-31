@@ -33,11 +33,12 @@ const Sign = ({ mark }: { mark: Mark }) => (
 );
 const LEGEND: Mark[] = ["best", "good", "usable", "avoid"];
 const STAGES = [0, 1, 2];
-// One style for the whole table and plain cells in it: 675 styled cells took a slow phone over 100 ms.
-const colors: Record<Mark, string> = {
-  best: "var(--mui-palette-success-main)", good: "var(--rating-good)",
-  usable: "var(--mui-palette-error-main)", avoid: "var(--rating-none)",
+// the site's meanings (src/app/providers.tsx), the same for a mark and its percentage
+const COLORS: Record<Mark, string> = {
+  best: "var(--mui-palette-success-main)", good: "var(--mui-palette-rating-good)",
+  usable: "var(--mui-palette-error-main)", avoid: "var(--mui-palette-rating-none)",
 };
+// One style for the whole table and plain cells in it: 675 styled cells took a slow phone over 100 ms.
 const TABLE = [
   {
     width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: 13, textAlign: "center",
@@ -56,13 +57,13 @@ const TABLE = [
       "&:focus-visible": { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main)" },
     },
   },
-  ...LEGEND.map((m) => ({ [`& td[data-mark="${m}"]`]: { color: colors[m] } })),
+  ...LEGEND.map((m) => ({ [`& td[data-mark="${m}"]`]: { color: COLORS[m] } })),
 ];
 const WIDE = "@container (min-width: 996px)";
 
 export default memo(function KitChart({ cells, now, request, current, c }: {
   cells: Cell[];
-  /** The scores at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
+  /** The kits at the item's exact EXP: its own row shows these, so it never disagrees with "use now". */
   now: Row | null;
   request: Request;
   /** Whether the request is what the fields say now: only then is the item's own cell marked. */
@@ -99,7 +100,7 @@ export default memo(function KitChart({ cells, now, request, current, c }: {
         <Box>
           <Typography variant="muted" component="div" sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5 }}>
             {LEGEND.map((m) => (
-              <span key={m}><span style={{ color: colors[m] }}><Sign mark={m} /></span> {c.marks[m]}</span>
+              <span key={m}><span style={{ color: COLORS[m] }}><Sign mark={m} /></span> {c.marks[m]}</span>
             ))}
           </Typography>
         </Box>

@@ -458,7 +458,7 @@ export default function Dashboard() {
               {/* one card per season: in-raid reports up to the close, final results after it;
                   the season before keeps its final-result card until its own window ends. While
                   the raid is live its own card comes first, otherwise the open final window */}
-              <Stack id="report" spacing={2.5} sx={{ gridArea: "report", scrollMarginTop: { xs: 172, md: 128 } }}>
+              <Stack id="report" spacing={2.5} sx={{ gridArea: "report", scrollMarginTop: { xs: 120, md: 128 } }}>
                 {/* not keyed by server: the forms follow the page's server and keep what was typed (#96) */}
                 <Section key="report" message={t.sectionFailed} reload={t.reload}>
                   {season.state === "live" ? <>{ownCard}{previousCard}</> : <>{previousCard}{ownCard}</>}
@@ -510,7 +510,7 @@ export default function Dashboard() {
           every card up. */}
       {data && shownAt !== null && frozenAt() === null && (failed || stale) && (
         <Box data-testid="visit-status" sx={{
-          position: "fixed", left: 16, right: 16, bottom: 16, zIndex: "snackbar",
+          position: "fixed", left: "calc(var(--nav-width, 0px) + 16px)", right: 16, bottom: 16, zIndex: "snackbar",
           display: "flex", justifyContent: "center", pointerEvents: "none",
         }}>
           {failed ? (

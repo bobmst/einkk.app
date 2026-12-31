@@ -22,7 +22,7 @@ import Measured from "./measured";
 
 const HIT = "var(--mui-palette-success-main)";
 const MISS = "var(--mui-palette-error-main)";
-const NONE = "var(--rating-none)";
+const NONE = "var(--mui-palette-rating-none)";
 const AVERAGE = "var(--mui-palette-primary-main)";
 
 const signed = (v: number | null) => (v === null ? null : `${v > 0 ? "+" : ""}${v}%`);

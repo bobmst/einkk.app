@@ -14,7 +14,10 @@ import { themeStorage } from "@/lib/theme-storage";
 //   note        caption, secondary: footnotes and small notes
 //   muted       body2, secondary: form help and intros
 //   mutedLarge  body1, secondary: full-size secondary lines
+interface Rating { good: string; none: string }
 declare module "@mui/material/styles" {
+  interface Palette { rating: Rating }
+  interface PaletteOptions { rating?: Rating }
   interface TypographyVariants {
     label: React.CSSProperties;
     note: React.CSSProperties;
@@ -42,13 +45,21 @@ const base = createTheme({ typography: { fontFamily } }).typography;
 const secondary = (from: "overline" | "caption" | "body2" | "body1"): React.CSSProperties =>
   ({ ...base[from], color: "var(--mui-palette-text-secondary)" });
 
-const theme = createTheme({
+// Colours with one meaning on the whole site. As text each has at least 4.5:1 on the paper and on the
+// chart's highlighted row (providers.test.ts):
+//   success      the best kit, a forecast that hit
+//   rating.good  a kit nearly as good
+//   error        a poor kit, a miss, a wrong field
+//   rating.none  a kit not advised, a forecast without a range
+//   primary      actions and the forecast; warning: players' results and "you"
+export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
     light: {
       palette: {
         primary: { main: "#0070D7" },
         success: { main: "#007047" }, error: { main: "#bb3036" },
+        rating: { good: "#9c5f00", none: "#606975" },
         background: { default: "#f6f7f9" },
       },
     },
@@ -56,6 +67,7 @@ const theme = createTheme({
       palette: {
         primary: { main: "#4da3ff" },
         success: { main: "#60dc99" }, error: { main: "#ff9292" },
+        rating: { good: "#ffda55", none: "#aab1bb" },
         background: { default: "#0d1014", paper: "#161a20" },
       },
     },
@@ -71,10 +83,6 @@ const theme = createTheme({
     mutedLarge: secondary("body1"),
   },
   components: {
-    MuiCssBaseline: { styleOverrides: {
-      ":root": { "--rating-good": "#805f00", "--rating-none": "#606975" },
-      "html.dark": { "--rating-good": "#ffda55", "--rating-none": "#aab1bb" },
-    } },
     MuiCard: { defaultProps: { variant: "outlined" } },
     MuiButton: { defaultProps: { disableElevation: true } },
     // each role keeps the element of the variant it is built from
