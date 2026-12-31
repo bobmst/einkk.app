@@ -54,7 +54,7 @@ function NumberField({ label, value, error, disabled, placeholder, onChange }: {
   );
 }
 
-/** `first`: the answer for the empty form, worked out when the page is built (page.tsx). */
+/** `first`: the answer for the empty form, worked out when the page is built (page.tsx). `initialTimes`: for the preview. */
 export default function CollectionPlanner({ first, initialTimes = 1 }: { first: Answer; initialTimes?: number }) {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, langStore.server);
   const form = useSyncExternalStore(formStore.subscribe, formStore.get, formStore.server);

@@ -65,7 +65,7 @@ function Bar({ cell, state }: { cell: Cell; state: PreviewState }) {
 
 export default function StateView() {
   const { setMode } = useColorScheme();
-  const [shown, setShown] = useState<{ cell: Cell; state: PreviewState; collection: boolean } | "missing" | null>(null);
+  const [shown, setShown] = useState<{ cell: Cell; state: PreviewState; collection: { times?: number } | null } | "missing" | null>(null);
   const once = useRef(false);
 
   // Everything the page reads at its first render is set before it mounts: the language,
@@ -102,7 +102,7 @@ export default function StateView() {
     if (fixture.search && !q.has(fixture.search.split("=")[0])) {
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}&${fixture.search}`);
     }
-    setShown({ cell: { state: state.id, lang, theme }, state, collection: Boolean(fixture.collection) });
+    setShown({ cell: { state: state.id, lang, theme }, state, collection: fixture.collection ?? null });
   }, [setMode]);
 
   if (shown === null) return null;
@@ -116,7 +116,7 @@ export default function StateView() {
   }
   return (
     <>
-      {shown.collection ? <CollectionPlanner initialTimes={shown.state.id === "collection-run" ? 3 : 1} first={{ request: DEFAULT_REQUEST, work: work(DEFAULT_REQUEST) }} /> : <Dashboard />}
+      {shown.collection ? <CollectionPlanner initialTimes={shown.collection.times} first={{ request: DEFAULT_REQUEST, work: work(DEFAULT_REQUEST) }} /> : <Dashboard />}
       <Bar cell={shown.cell} state={shown.state} />
     </>
   );

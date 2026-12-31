@@ -36,7 +36,7 @@ export interface Fixture {
   /** Added to the page's query, e.g. "frame=preview". */
   search?: string;
   /** The collection page instead of the dashboard, with these fields and this chart. */
-  collection?: { form: Form; view: View };
+  collection?: { form: Form; view: View; times?: number };
 }
 
 export type Key = keyof Text | `${keyof Text}.${string}` | `collection.${keyof CollectionText}`;
@@ -241,12 +241,12 @@ function liveDay3(now: number): Latest {
     predictions(now, { day: 3, known: 2, hoursToClose: 70 }));
 }
 
-const COLLECTION_KEYS: Key[] = ["navRaid", "navCollection", "collection.title", "collection.item", "collection.level",
+const COLLECTION_KEYS: Key[] = ["siteName", "navigation", "navRaid", "navCollection", "collection.title", "collection.item", "collection.level",
   "collection.exp", "collection.target", "collection.kits", "collection.now", "collection.table", "collection.icons",
   "collection.percent", "collection.methods"];
 
 function collectionState(id: string, title: string,
-  o: { item?: Form["item"]; level?: string; exp?: string; target?: 5 | 10 | 15; kits?: [string, string, string] },
+  o: { item?: Form["item"]; level?: string; exp?: string; target?: 5 | 10 | 15; kits?: [string, string, string]; times?: number },
   view: View, keys: (keyof CollectionText)[]): PreviewState {
   const item = o.item ?? "SR", [R, SR, SSR] = o.kits ?? ["", "", ""];
   const form: Form = {
@@ -256,7 +256,7 @@ function collectionState(id: string, title: string,
   return {
     id, title, group: "Collection upgrades (/tools/collection)", server: "jp",
     keys: [...COLLECTION_KEYS, ...keys.map((k): Key => `collection.${k}`)],
-    build: () => ({ health: HEALTH, now: "missing", history: null, collection: { form, view } }),
+    build: () => ({ health: HEALTH, now: "missing", history: null, collection: { form, view, times: o.times } }),
   };
 }
 
@@ -484,7 +484,7 @@ export const STATES: PreviewState[] = [
   collectionState("collection-target-10", "Target 10, from the start",
     { target: 10, kits: ["200", "50", "0"] }, "percent", ["count", "chance"]),
   collectionState("collection-run", "Record three upgrades in one go",
-    { level: "5", kits: ["300", "200", "0"] }, "icons", ["use", "used", "auto", "times", "reached", "marks"]),
+    { level: "5", kits: ["300", "200", "0"], times: 3 }, "icons", ["use", "used", "auto", "times", "reached", "marks"]),
   collectionState("collection-r-item", "An R item", { item: "R", level: "2", exp: "400", kits: ["200", "30", "10"] },
     "icons", ["use", "marks"]),
   collectionState("collection-few-kits", "Fewer than 10 of every kit", { kits: ["9", "5", "0"] }, "icons",
