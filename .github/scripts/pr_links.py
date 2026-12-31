@@ -2,19 +2,27 @@
 
 The same file lives in bobmst/solo_raid_predict and bobmst/einkk.app; change both together.
 
-- A PR's ticket is the issue number in its branch (`<who>/<release>/US<n>/...` or `DE<n>`),
-  else the first `Closes / Fixes / Resolves / Part of / Refs #n` in its description.
+Internal tickets live in the private solo_raid_predict, for website work too.
+
+- A PR's ticket is the first `Closes / Fixes / Resolves / Part of / Refs owner/repo#n` in its
+  description naming its own repo or solo_raid_predict; else the number in its branch
+  (`<who>/<release>/US<n>/...` or `DE<n>`), else the first such `#n`, both in its own repo.
 - On the PR: `Ticket: #n` goes on top of the description when it doesn't mention #n.
 - On the ticket: one marked comment lists every PR for it, with its state, kept up to date.
+- A solo_raid_predict ticket lists the PRs of both repos; if either can't be read, nothing is
+  written. So einkk.app's workflow, which can't read solo_raid_predict, does nothing for a PR
+  with a private ticket: run this locally for it.
 - A PR with no ticket gets one reminder comment. Nothing here ever fails a build.
 
 Whether the ticket closes stays with the description: `Closes #n` when the PR finishes it,
 `Part of #n` otherwise.
 
-Usage (stdlib and the `gh` CLI only; `GH_TOKEN` in CI, your own `gh` login locally):
+Usage, in a clone of the PR's repo (stdlib and the `gh` CLI only; `GH_TOKEN` in CI, your own
+`gh` login locally):
     python .github/scripts/pr_links.py pr <number>      # one PR and its ticket
     python .github/scripts/pr_links.py recent [hours]   # PRs updated in the last hours (336)
     python .github/scripts/pr_links.py all              # every ticket (the backfill)
+In solo_raid_predict, `recent` and `all` also refresh the tickets einkk.app's PRs name.
 """
 from __future__ import annotations
 
@@ -24,11 +32,21 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
+TRACKER = "bobmst/solo_raid_predict"    # private: every internal ticket
+SITE = "bobmst/einkk.app"               # public
 MARKER = "<!-- pr-links -->"
 NO_TICKET = "<!-- pr-links:no-ticket -->"
 BRANCH_TICKET = re.compile(r"(?:^|/)(?:US|DE)(\d+)(?:/|$)")
-BODY_TICKET = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of|refs?)\s*:?\s+#(\d+)\b")
+KEYWORD = r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of|refs?)\s*:?\s+"
+BODY_TICKET = re.compile(KEYWORD + r"#(\d+)\b")
+FULL_TICKET = re.compile(KEYWORD + r"([\w.-]+/[\w.-]+)#(\d+)\b")
+
+
+class Ticket(NamedTuple):
+    repo: str
+    number: int
 
 
 def ticket_number(branch: str, body: str | None) -> int | None:
@@ -39,6 +57,18 @@ def ticket_number(branch: str, body: str | None) -> int | None:
         return int(m.group(1))
     m = BODY_TICKET.search(body or "")
     return int(m.group(1)) if m else None
+
+
+def find_ticket(pr: dict, repo: str) -> Ticket | None:
+    """The ticket of a PR in `repo`. A full reference to a third repo is ignored, and so is one
+    from the tracker to the site: a private PR must never be listed on a public issue."""
+    body = pr.get("body") or ""
+    for m in FULL_TICKET.finditer(body):
+        for known in (repo, TRACKER):
+            if m.group(1).lower() == known.lower():
+                return Ticket(known, int(m.group(2)))
+    n = ticket_number(pr["head"]["ref"], body)
+    return None if n is None else Ticket(repo, n)
 
 
 def mentions(body: str | None, n: int) -> bool:
@@ -53,10 +83,14 @@ def state_of(pr: dict) -> str:
     return "draft" if pr.get("draft") else "open"
 
 
-def render(prs: list[dict]) -> str:
+def render(prs: list[dict], elsewhere: dict[str, list[dict]] | None = None) -> str:
+    """The ticket's own repo's PRs, then `elsewhere` (by repo), written in full."""
     lines = [MARKER, "**Pull requests for this ticket**", ""]
     for p in sorted(prs, key=lambda p: p["number"]):
         lines.append(f"- #{p['number']} {p['title']} · {state_of(p)}")
+    for repo, theirs in (elsewhere or {}).items():
+        for p in sorted(theirs, key=lambda p: p["number"]):
+            lines.append(f"- {repo}#{p['number']} {p['title']} · {state_of(p)}")
     lines += ["", "<sub>Kept up to date by `.github/scripts/pr_links.py`.</sub>"]
     return "\n".join(lines)
 
@@ -88,95 +122,115 @@ class GitHub:
 
 
 class Linker:
-    def __init__(self, gh: GitHub):
+    """`gh` is the repo this runs for, `other` the second one of the pair."""
+
+    def __init__(self, gh: GitHub, other: GitHub | None = None):
         self.gh = gh
-        self._prs: list[dict] | None = None
-        self._is_issue: dict[int, bool] = {}
+        self.repos = {g.repo: g for g in (gh, other) if g is not None}
+        self._prs: dict[str, list[dict]] = {}
+        self._is_issue: dict[Ticket, bool] = {}
 
-    def prs(self) -> list[dict]:
-        if self._prs is None:
-            self._prs = self.gh.pages("pulls?state=all&per_page=100")
-        return self._prs
+    def prs(self, repo: str) -> list[dict]:
+        if repo not in self._prs:
+            self._prs[repo] = self.repos[repo].pages("pulls?state=all&per_page=100")
+        return self._prs[repo]
 
-    def is_issue(self, n: int) -> bool:
-        if n not in self._is_issue:
+    def is_issue(self, t: Ticket) -> bool:
+        if t not in self._is_issue:
             try:
-                self._is_issue[n] = "pull_request" not in self.gh.get(f"issues/{n}")
-            except RuntimeError:
-                self._is_issue[n] = False
-        return self._is_issue[n]
+                self._is_issue[t] = "pull_request" not in self.repos[t.repo].get(f"issues/{t.number}")
+            except (KeyError, RuntimeError):
+                self._is_issue[t] = False
+        return self._is_issue[t]
 
-    def ticket_of(self, pr: dict) -> int | None:
-        n = ticket_number(pr["head"]["ref"], pr.get("body"))
-        return n if n is not None and self.is_issue(n) else None
+    def prs_for(self, t: Ticket, repo: str) -> list[dict]:
+        """`repo`'s PRs for the ticket. From the other repo only its own branches count: anyone
+        can open a PR on the public site from a fork, and its title would land on a private ticket."""
+        return [p for p in self.prs(repo) if find_ticket(p, repo) == t
+                and (repo == t.repo or (p["head"].get("repo") or {}).get("full_name") == repo)]
 
-    def sync_ticket(self, n: int) -> bool:
-        """Write the ticket's PR list; True when the comment changed."""
-        mine = [p for p in self.prs() if ticket_number(p["head"]["ref"], p.get("body")) == n]
-        if not mine:
+    def sync_ticket(self, t: Ticket) -> bool:
+        """Write the ticket's PR list; True when the comment changed. Every repo is read before
+        anything is written, so a failed read leaves the old list as it was."""
+        mine = self.prs_for(t, t.repo)
+        elsewhere = {r: self.prs_for(t, r) for r in self.repos if r != t.repo} if t.repo == TRACKER else {}
+        if not mine and not any(elsewhere.values()):
             return False
-        body = render(mine)
-        lists = [c for c in self.gh.pages(f"issues/{n}/comments?per_page=100")
+        body = render(mine, elsewhere)
+        gh, n = self.repos[t.repo], t.number
+        lists = [c for c in gh.pages(f"issues/{n}/comments?per_page=100")
                  if (c.get("body") or "").startswith(MARKER)]
         # two runs at once can both find no list and both post one: keep the first, drop the rest
         for extra in lists[1:]:
-            self.gh.send("DELETE", f"issues/comments/{extra['id']}", None)
+            gh.send("DELETE", f"issues/comments/{extra['id']}", None)
         if not lists:
-            self.gh.send("POST", f"issues/{n}/comments", {"body": body})
+            gh.send("POST", f"issues/{n}/comments", {"body": body})
         elif lists[0]["body"] != body:
-            self.gh.send("PATCH", f"issues/comments/{lists[0]['id']}", {"body": body})
+            gh.send("PATCH", f"issues/comments/{lists[0]['id']}", {"body": body})
         else:
             return len(lists) > 1
         return True
 
-    def sync_pr(self, pr: dict, remind: bool = True) -> int | None:
-        """The PR's own side: the Ticket line, or one reminder when it has no ticket."""
-        n = self.ticket_of(pr)
-        if n is None:
+    def sync_pr(self, pr: dict, remind: bool = True) -> Ticket | None:
+        """The PR's own side: the Ticket line, or one reminder when it has no ticket. A PR whose
+        ticket is in the other repo names it already, so it is never written to."""
+        t = find_ticket(pr, self.gh.repo)
+        if t is not None and t.repo != self.gh.repo:
+            return t if self.is_issue(t) else None
+        if t is None or not self.is_issue(t):
             if remind and pr.get("state") == "open":
                 comments = self.gh.pages(f"issues/{pr['number']}/comments?per_page=100")
                 if not any(NO_TICKET in (c.get("body") or "") for c in comments):
+                    ref = f"{TRACKER}#n" if self.gh.repo == SITE else "#n"
                     self.gh.send("POST", f"issues/{pr['number']}/comments", {"body": (
                         f"{NO_TICKET}\nNo ticket found for this PR: the branch has no `US<n>` / `DE<n>` "
-                        "and the description mentions no `#n`. Add `Closes #n` (it finishes the "
-                        "ticket) or `Part of #n` to the description.")})
+                        f"and the description mentions no `#n`. Add `Closes {ref}` (it finishes the "
+                        f"ticket) or `Part of {ref}` to the description.")})
             return None
+        n = t.number
         if not mentions(pr.get("body"), n):
             # read the body again just before writing, so an edit made since the listing survives
             body = self.gh.get(f"pulls/{pr['number']}").get("body") or ""
             if not mentions(body, n):
                 self.gh.send("PATCH", f"pulls/{pr['number']}", {"body": f"Ticket: #{n}\n\n{body}"})
-        return n
+        return t
 
 
 def main(argv: list[str]) -> int:
     repo = os.environ.get("GITHUB_REPOSITORY") or subprocess.run(
         ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
         capture_output=True, text=True).stdout.strip()
-    link = Linker(GitHub(repo))
+    other = {TRACKER: SITE, SITE: TRACKER}.get(repo)
+    link = Linker(GitHub(repo), GitHub(other) if other else None)
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "pr" and len(argv) > 2:
         pr = link.gh.get(f"pulls/{int(argv[2])}")
-        n = link.sync_pr(pr)
-        if n is not None:
-            print(f"#{pr['number']} -> ticket #{n}: list {'updated' if link.sync_ticket(n) else 'unchanged'}")
+        t = link.sync_pr(pr)
+        if t is not None:
+            print(f"#{pr['number']} -> ticket {t.repo}#{t.number}: "
+                  f"list {'updated' if link.sync_ticket(t) else 'unchanged'}")
         else:
-            print(f"#{pr['number']}: no ticket")
+            print(f"#{pr['number']}: no ticket this login can read")
     elif cmd in ("recent", "all"):
         since = None
         if cmd == "recent":
             hours = float(argv[2]) if len(argv) > 2 else 336.0
             since = datetime.now(timezone.utc) - timedelta(hours=hours)
         tickets = set()
-        for pr in link.prs():
-            updated = datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
-            if since is not None and updated < since:
-                continue
-            n = link.sync_pr(pr, remind=cmd == "recent")
-            if n is not None:
-                tickets.add(n)
-        changed = [n for n in sorted(tickets) if link.sync_ticket(n)]
-        print(f"{len(tickets)} tickets, {len(changed)} lists written: {changed}")
+        for source in ([TRACKER, SITE] if repo == TRACKER else [repo]):
+            for pr in link.prs(source):
+                updated = datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
+                if since is not None and updated < since:
+                    continue
+                if source == repo:
+                    t = link.sync_pr(pr, remind=cmd == "recent")
+                else:
+                    t = find_ticket(pr, source)
+                    t = t if t is not None and t.repo == repo and link.is_issue(t) else None
+                if t is not None:
+                    tickets.add(t)
+        changed = [f"{t.repo}#{t.number}" for t in sorted(tickets) if link.sync_ticket(t)]
+        print(f"{len(tickets)} tickets, {len(changed)} lists written: {', '.join(changed) or 'none'}")
     else:
         print(__doc__)
         return 2

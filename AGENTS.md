@@ -34,5 +34,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Every new season needs its boss art.** Once enikk.app shows the boss, run `npm run boss-image -- <season>`,
   commit `public/bosses/s<season>.webp` and release it before the raid opens. Without the file the season card
   shows no image, and nothing reports it.
+- **Issues here are for player feedback only.** Never open an internal ticket in this repository: create it with
+  `gh issue create -R bobmst/solo_raid_predict` (private). A PR names it in full, `Closes bobmst/solo_raid_predict#n`
+  or `Part of bobmst/solo_raid_predict#n`, by number only: never its title or content.
 - Issues use the templates in `.github/ISSUE_TEMPLATE/`. The triage labels are `needs-triage`, `needs-info`,
   `ready-for-agent`, `ready-for-human` and `wontfix`.
