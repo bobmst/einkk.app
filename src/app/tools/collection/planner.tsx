@@ -24,10 +24,7 @@ import SiteHeader from "../../site-header";
 import KitChart from "./chart";
 import Choice from "./choice";
 
-const CREDITS = [
-  { name: "SHIKI1255", href: "https://github.com/SHIKI1255/nikke-sr-collection-planner" },
-  { name: "クラウンとチャイム", href: "https://bbs.nga.cn/read.php?tid=40557391" },
-];
+const CREDIT = { name: "SHIKI1255", href: "https://shiki1255.github.io/nikke-sr-collection-planner/en/" };
 const UNDO_STEPS = 100;
 const cardPad = { p: { xs: 2, md: 2.5 } };
 
@@ -242,12 +239,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
 
           <Typography variant="note" component="p" sx={{ textAlign: "center", pt: 1, pb: 2 }}>
             {c.methods}{" "}
-            {CREDITS.map((x, i) => (
-              <span key={x.href}>
-                {i > 0 && " · "}
-                <Link href={x.href} target="_blank" rel="noopener">{x.name}</Link>
-              </span>
-            ))}
+            <Link href={CREDIT.href} target="_blank" rel="noopener">{CREDIT.name}</Link>
           </Typography>
         </Stack>
       </Container>
