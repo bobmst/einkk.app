@@ -6,6 +6,9 @@
 
 Changes made here:
 
+- `rules.ts`: the EXP left over is dropped at every phase. Upstream drops it only at 5, 10 and 15, and the game's
+  own help text names only those too, but the site owner saw it dropped at every phase in the game (2026-12-31).
+  So the counts differ from upstream's when an item starts partway or a kit overshoots a phase.
 - `optimizer.ts` also returns the policies it mixed (`mix`) and the kits' prices (`prices`). The table and the
   chance to finish read them.
 - Left out: the engine wrapper (cache, shortage estimate), the ruleset validator, and everything outside

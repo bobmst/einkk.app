@@ -19,9 +19,8 @@ export function transitions(rules: Ruleset) {
     let level = state.level;
     let exp = state.exp + rules.materials[material].exp_per_action;
     if (exp >= rules.exp_per_level) {
-      exp -= rules.exp_per_level;
       level++;
-      if (rules.milestones.includes(level)) exp = 0;
+      exp = 0;                       // changed here: upstream drops the EXP left over at a milestone only
     }
     return level >= target ? null : { level, exp };
   }

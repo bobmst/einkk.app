@@ -62,11 +62,11 @@ describe("how many items a stock finishes", () => {
     ["SR", 14, 0, 15, [50, 10, 0], 1.114728],
     ["SR", 14, 0, 15, [40, 0, 0], 0.503709],
     ["SR", 3, 500, 5, [300, 0, 0], 3.628535],
-    ["R", 0, 0, 15, [300, 70, 40], 4.429368],
-    ["R", 7, 400, 15, [300, 70, 40], 7.449773],
+    ["R", 0, 0, 15, [300, 70, 40], 4.428675],
+    ["R", 7, 400, 15, [300, 70, 40], 7.449747],
     ["R", 7, 400, 15, [60, 0, 0], 0.596168],
-    ["R", 10, 0, 15, [2000, 500, 100], 66.935677],
-    ["R", 2, 300, 10, [100, 30, 10], 2.579742],
+    ["R", 10, 0, 15, [2000, 500, 100], 66.934327],
+    ["R", 2, 300, 10, [100, 30, 10], 2.579575],
   ] as const)("%s item %i/%i to %i with %j: LP %f", (item, level, exp, target, [r, sr, ssr], lp) => {
     expect(plan(ask(item, level, exp, target, kits(r, sr, ssr))).count).toBeCloseTo(lp, 5);
   });
@@ -84,6 +84,7 @@ describe("the stock the owner checked in the game's planner: SR item to 15 with 
   // counts and kits are SHIKI1255's planner's and scipy's, 2026-12-31
   it.each([
     [5, 0, "SR", 6.415204, 40], [5, 200, "SR", 6.455, 40], [8, 0, "SSR", 9.047114, 10],
+    [5, 2800, "R", 7.186537, 10], [5, 2500, "SR", 7.071367, 10],
     [10, 0, "SSR", 11.88585, 10], [14, 0, "SSR", 54.994659, 10],
   ] as const)("from %i/%i: %s, %f items, %i kits now", (level, exp, kit, count, now) => {
     const w = work(ask("SR", level, exp, 15, kits(424, 436, 293)));
@@ -91,13 +92,15 @@ describe("the stock the owner checked in the game's planner: SR item to 15 with 
     expect(w.plan.count).toBeCloseTo(count, 5);
     expect(kitsNow(w.plan.run)).toBe(now);
     // the item's own cell says the same, also from 10/0, where its mean leans to SR kits
-    expect(w.table[level * 3]).toMatchObject({ level, from: 0, ...w.plan.now });
+    expect(w.table[level * 3 + Math.floor(exp / 1000)]).toMatchObject({ level, ...w.plan.now });
   });
 
   it("from 5/0: the kits one item takes, and how good each kit is now", () => {
     const p = plan(ask("SR", 5, 0, 15, kits(424, 436, 293)));
     expect(MATERIALS.map((m) => p.kitsForThis[m].toFixed(1))).toEqual(["65.5", "67.0", "45.2"]);
     expect(p.now!.pct).toEqual({ R: 95, SR: 100, SSR: 99 });
+    // at 2500 an SSR kit wastes half its EXP, and says so
+    expect(plan(ask("SR", 5, 2500, 15, kits(424, 436, 293))).now!.pct).toEqual({ R: 80, SR: 100, SSR: 77 });
   });
 });
 
@@ -248,7 +251,7 @@ function following(item: Item, k: Request["kits"], cells: Cell[]): number {
     uses[kit] += here;
     const add = (to: number, p: number) => visits.set(to, (visits.get(to) ?? 0) + here * p);
     add(milestone, success_rates[level]);
-    add(Math.min(milestone, at + exp_per_action), 1 - success_rates[level]);
+    add(Math.min((level + 1) * per, at + exp_per_action), 1 - success_rates[level]);        // nothing is left over at a phase
   }
   return Math.min(...MATERIALS.filter((m) => uses[m] > 0).map((m) => k[m] / 10 / uses[m]));
 }
@@ -259,7 +262,7 @@ describe("a player who always takes the best mark", () => {
     ["SR", [300, 70, 40], 1.009, 0.876],
     ["SR", [6000, 2000, 1000], 24.326, 22.64],
     ["SR", [2000, 500, 100], 5.323, 5.263],
-    ["R", [300, 70, 40], 4.429, 3.86],
+    ["R", [300, 70, 40], 4.429, 4],
   ] as const)("%s item with %j: the plan %f, the table %f", (item, [r, sr, ssr], best, table) => {
     const k = kits(r, sr, ssr), w = work(ask(item, 0, 0, 15, k));
     expect(w.plan.count).toBeCloseTo(best, 3);
@@ -285,16 +288,21 @@ describe("recording results", () => {
     expect(after(ask("SR", 12, 0, 15, kits(10, 0, 0)), "R", 1, "super")!.start).toEqual({ level: 15, exp: 0 });
     expect(after(ask("SR", 3, 0, 5, kits(10, 0, 0)), "R", 1, "super")!.start).toEqual({ level: 5, exp: 0 });
   });
-  it("a normal result that reaches a milestone drops what is left over", () => {
+  it("a normal result that reaches any phase drops what is left over", () => {
+    const from = (item: Item, exp: number, only: Material) => after(ask(item, 5, exp, 15, kits(424, 436, 293)), only, 1, "normal")!.start;
+    expect(from("SR", 2800, "SR")).toEqual({ level: 6, exp: 0 });
+    expect(from("SR", 2500, "SSR")).toEqual({ level: 6, exp: 0 });
+    expect(from("R", 800, "SR")).toEqual({ level: 6, exp: 0 });
+    expect(from("R", 900, "R")).toEqual({ level: 6, exp: 0 });
     expect(after(ask("R", 4, 900, 15, kits(60, 5, 0)), "R", 1, "normal")).toEqual({ start: { level: 5, exp: 0 }, kits: kits(50, 5, 0) });
-    expect(after(ask("SR", 3, 2900, 15, kits(10, 0, 0)), "R", 1, "normal")!.start).toEqual({ level: 4, exp: 100 });
+    expect(after(ask("SR", 3, 2900, 15, kits(10, 0, 0)), "R", 1, "normal")!.start).toEqual({ level: 4, exp: 0 });
   });
   it("stops at the next phase, as the game does, and when the kits run out", () => {
     const many = ask("SR", 5, 0, 15, kits(424, 436, 293));
     expect(MATERIALS.map((m) => runOf(many, m).length)).toEqual([15, 6, 3]);  // the game's own limits
     expect(MATERIALS.map((m) => runOf({ ...many, item: "R" }, m).length)).toEqual([5, 2, 1]);
     expect(runOf(r, null).at(-1)!.to).toEqual({ level: 8, exp: 0 });
-    expect(runOf(r, "SSR").at(-1)!.to).toEqual({ level: 8, exp: 200 });
+    expect(runOf(r, "SSR").at(-1)!.to).toEqual({ level: 8, exp: 0 });
     expect(runOf(ask("SR", 7, 1200, 15, kits(0, 20, 0)), "SR").at(-1)!.to).toEqual({ level: 7, exp: 2200 });
     expect([0, 1.5, 3].map((n) => after(r, "SSR", n, "normal"))).toEqual([null, null, null]);
     expect(runOf(ask("SR", 7, 1200, 15, kits(20, 0, 0)), "SR")).toEqual([]);

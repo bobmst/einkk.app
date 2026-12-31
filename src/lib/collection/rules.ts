@@ -1,6 +1,8 @@
 // The upgrade rules of the two collection items, as numbers. One upgrade uses 10 kits of one
 // rarity. A normal result adds the kit's EXP; a super success jumps to the next milestone
-// (level 5, 10 or 15). Reaching a milestone drops the EXP left over.
+// (level 5, 10 or 15). Reaching any phase drops the EXP left over. SHIKI1255's planner and the game's
+// help text say so for 5, 10 and 15 only; the site owner saw it at every phase in the game on
+// 2026-12-31 (./solver/rules.ts).
 //
 // When the game changes a rate, change it here and update `checked`; nothing else holds these numbers.
 import type { Ruleset } from "./solver/types";
@@ -27,7 +29,7 @@ export const RULES: Record<Item, Rules> = {
     ...base,
     exp_per_level: 3000,
     // All 45 rates are the same in both sources. On 2026-12-30 the site owner compared them, the jump
-    // to 5 / 10 / 15 and the loss of leftover EXP with the game itself: no difference.
+    // to 5 / 10 / 15 and the loss of leftover EXP there with the game itself: no difference.
     source: "SHIKI1255/nikke-sr-collection-planner data/rulesets/2026-07-29.json; GameWith (updated 2026-12-27); the game's own screen",
     checked: "2026-12-30",
     materials: {
