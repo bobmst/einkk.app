@@ -129,8 +129,8 @@ export interface Plan {
   certain: boolean;
 }
 
-/** One upgrade that isn't a super success: the kit it takes, and where the item is after it. */
-export interface Step { kit: Material; to: State }
+/** One upgrade that isn't a super success: the kit it takes, and where the item is after it. `certain`: it always is one, and leads to the milestone. */
+export interface Step { kit: Material; to: State; certain?: true }
 
 /** The kits a run takes, all of one kind. */
 export const kitsNow = (run: Step[]): number => run.length * KITS_PER_USE;
@@ -240,15 +240,20 @@ const planned = (choice: Choice) => (i: number, left: Amounts) => choice.best(i,
 
 /**
  * The upgrades from here if none is a super success, all with the first kit `pick` takes, as the game's
- * repeats are: up to where `pick` changes kits, the next phase, or the last of that kit. The game ends a
+ * repeats are: up to where `pick` changes kits, the next phase, or the last of that kit. Where that kit
+ * always has a super success, the first upgrade ends the run at the milestone. The game ends a
  * run at a phase too: "Reaching the next phase or completing all reps will end maintenance".
  */
 function walk({ item, start, target, kits }: Request, pick: (state: number, left: Amounts) => Material | null): Step[] {
   if (start.level >= target) return [];
-  const { normalTransition } = transitions(RULES[item]), left = usesOf(kits), out: Step[] = [];
+  const { normalTransition, successTransition } = transitions(RULES[item]), left = usesOf(kits), out: Step[] = [];
   for (let at = start; at.level === start.level;) {
     const kit = pick(oracles[item].index(at), left);
     if (!kit || !left[kit] || (out.length && kit !== out[0].kit)) break;
+    if (RULES[item].materials[kit].success_rates[at.level] >= 1) {
+      out.push({ kit, to: successTransition(at, target) ?? { level: target, exp: 0 }, certain: true });
+      break;
+    }
     left[kit]--;
     at = normalTransition(at, kit, target) ?? { level: target, exp: 0 };
     out.push({ kit, to: at });
@@ -387,10 +392,11 @@ export function exactScores({ item, target, kits }: Request): Scores[] {
   return Array.from({ length: choice.end }, (_, i) => choice.scores(i));
 }
 
-/** The first `n` upgrades of a run, recorded: the kits they took, and where the item is now. Null when the run is shorter. */
+/** The first `n` upgrades of a run, recorded: the kits they took, and where the item is now. Null when the run is shorter, or the last can't be normal. */
 export function recordRun({ item, start, target, kits }: Request, steps: Step[], n: number, result: "normal" | "super"):
   Pick<Request, "start" | "kits"> | null {
   if (!Number.isInteger(n) || n < 1 || n > steps.length) return null;
+  if (result === "normal" && steps[n - 1].certain) return null;
   const { kit } = steps[0];                                // a run is with one kit
   // a run stays in one phase, so a super success leads to the same milestone from anywhere in it
   const next = transitions(RULES[item]).successTransition(start, target) ?? { level: target, exp: 0 };

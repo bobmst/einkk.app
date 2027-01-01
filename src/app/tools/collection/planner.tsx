@@ -291,7 +291,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                   <Button variant="contained" disabled={!validRun} onClick={() => save("super")}>
                     {c.super(validRun ? attempts : 1)}
                   </Button>
-                  <Button variant="outlined" disabled={!validRun} onClick={() => save("normal")}>{c.normal}</Button>
+                  <Button variant="outlined" disabled={!validRun || steps[attempts - 1].certain} onClick={() => save("normal")}>{c.normal}</Button>
                 </Stack>
                 <Box role="status" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}>
                   {said}

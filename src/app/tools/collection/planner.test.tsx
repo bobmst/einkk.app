@@ -125,6 +125,33 @@ it("by plan records the kit to use now alone, up to the number it says", () => {
   expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
 });
 
+it("a kit that always succeeds is used once, and can't be recorded as normal", () => {
+  open({ at: at("14", "0"), kits: { R: "0", SR: "0", SSR: "100" } });
+  const reached = () => host.querySelector('[role="combobox"]')!.textContent;
+  expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
+  expect(reached()).toBe("Lv. 15 · 0 EXP");
+  expect(button("All normal").disabled).toBe(true);
+  enterTimes("2");
+  expect(button("Super on #1").disabled).toBe(true);
+  enterTimes("1");
+  click("Super on #1");
+  expect(formStore.get().kits).toEqual({ R: "0", SR: "0", SSR: "90" });
+  expect(formStore.get().at.SR).toMatchObject({ level: "15", exp: "0" });
+  click("Undo");
+  expect(formStore.get().kits.SSR).toBe("100");
+  expect(formStore.get().at.SR).toMatchObject({ level: "14", exp: "0" });
+  // the same when the player chooses it from a stock whose plan is another kit
+  act(() => formStore.set({ ...DEFAULT_FORM, at: at("9", "0"), kits: { R: "424", SR: "436", SSR: "293" } }));
+  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a040");
+  expect(button("All normal").disabled).toBe(false);
+  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Kit used"] button[value="SSR"]')!.click());
+  expect(reached()).toBe("Lv. 10 · 0 EXP");
+  expect(button("All normal").disabled).toBe(true);
+  click("Super on #1");
+  expect(formStore.get().kits).toEqual({ R: "424", SR: "436", SSR: "283" });
+  expect(formStore.get().at.SR).toMatchObject({ level: "10", exp: "0" });
+});
+
 it("links the destination to the batch size and undoes all deductions", () => {
   open({ at: at("5", "0"), kits: { R: "300", SR: "200", SSR: "0" } });
   const select = host.querySelector<HTMLElement>('[role="combobox"]')!;

@@ -386,10 +386,44 @@ describe("recording results", () => {
         expect(run.length).toBeGreaterThan(0);
         expect(run).toEqual(runOf(at, kit).slice(0, run.length));
         for (const result of ["normal", "super"] as const) run.forEach((_, i) => {
-          expect(after(at, null, i + 1, result)!.kits).toEqual({ ...k, [kit!]: k[kit!] - 10 * (i + 1) });
+          const next = after(at, null, i + 1, result);
+          if (run[i].certain && result === "normal") expect(next).toBeNull();
+          else expect(next!.kits).toEqual({ ...k, [kit!]: k[kit!] - 10 * (i + 1) });
         });
       }
     });
+  }, 60_000);
+  it.each<[Item, number, Request["kits"], Material, number]>([
+    ["SR", 14, kits(0, 0, 100), "SSR", 15], ["SR", 4, kits(0, 0, 100), "SSR", 5], ["SR", 9, kits(0, 0, 100), "SSR", 10],
+    ["R", 14, kits(0, 40, 40), "SR", 15], ["R", 4, kits(0, 100, 0), "SR", 5], ["R", 9, kits(0, 100, 0), "SR", 10],
+    ["R", 0, kits(0, 0, 100), "SSR", 5],
+  ])("one upgrade that always succeeds is the whole run: %s item at %i", (item, level, k, kit, to) => {
+    const at = ask(item, level, 0, 15, k), p = plan(at);
+    expect([p.kit, kitsNow(p.run)]).toEqual([kit, 10]);
+    expect(p.run).toEqual([{ kit, to: { level: to, exp: 0 }, certain: true }]);
+    expect(runOf(at, kit)).toEqual(p.run);
+    expect(after(at, null, 1, "super")).toEqual({ start: { level: to, exp: 0 }, kits: { ...k, [kit]: k[kit] - 10 } });
+    expect(after(at, null, 1, "normal")).toBeNull();
+    expect(after(at, null, 2, "super")).toBeNull();
+  });
+  it("no run treats a certain success as a normal result: every phase, EXP, item, kit and target", () => {
+    for (const item of ITEMS) for (const m of MATERIALS) for (const target of TARGETS) for (let level = 0; level < target; level++) {
+      const { milestones, materials, exp_per_level: full } = RULES[item], { exp_per_action: gain, success_rates: rates } = materials[m];
+      for (let exp = 0; exp < full; exp += 100) for (const kitsOf of [10, 30, 9990]) {
+        const at = ask(item, level, exp, target, { ...kits(0, 0, 0), [m]: kitsOf }), run = runOf(at, m), stone = milestones.find((x) => x > level)!;
+        const sup = after(at, m, run.length, "super")!, normal = after(at, m, run.length, "normal");
+        expect(sup).toEqual({ start: { level: stone, exp: 0 }, kits: { ...at.kits, [m]: kitsOf - 10 * run.length } });
+        if (rates[level] === 1) {
+          expect(run).toEqual([{ kit: m, to: { level: stone, exp: 0 }, certain: true }]);
+          expect(normal).toBeNull();
+        } else {
+          const needed = Math.ceil((full - exp) / gain), n = Math.min(needed, kitsOf / 10);
+          expect(run).toHaveLength(n);
+          expect(run.some((s) => s.certain)).toBe(false);
+          expect(normal!.start).toEqual(n === needed ? { level: level + 1, exp: 0 } : { level, exp: exp + n * gain });
+        }
+      }
+    }
   }, 60_000);
   it("the owner's example: 15 R kits all normal, or a super success on the 7th", () => {
     const many = ask("SR", 5, 0, 15, kits(500, 300, 100));
@@ -398,7 +432,9 @@ describe("recording results", () => {
   });
   it("from 9 to 10, by a normal result and by a super success", () => {
     const nine = ask("SR", 9, 2000, 15, OWNER);
-    expect(after(nine, "SSR", 1, "normal")!.start).toEqual({ level: 10, exp: 0 });
+    expect(after(nine, "SR", 2, "normal")!.start).toEqual({ level: 10, exp: 0 });
+    expect(after(nine, "SSR", 1, "normal")).toBeNull();       // an SSR kit always succeeds here
+    expect(after(nine, "SSR", 1, "super")!.start).toEqual({ level: 10, exp: 0 });
     expect(after(nine, "R", 1, "super")!.start).toEqual({ level: 10, exp: 0 });
     expect(after(nine, "R", 1, "normal")!.start).toEqual({ level: 9, exp: 2200 });
     expect(runOf(nine, null).at(-1)!.to).toEqual({ level: 10, exp: 0 });
