@@ -51,9 +51,9 @@ one, with `title` in the browser tab; the home page's footer isn't on it. Always
 
 | State | When (code path) | Keys shown |
 |---|---|---|
-| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for the sample stock. | `noKits`, `marks`, `goTo` |
+| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for three months of income alone. | `noKits`, `marks`, `goTo` |
 | `collection-plan` | A stock and an unfinished item. | `use`, `items`, `about`, `marks`, `goTo` |
-| `collection-percent` | The same, the chart in percent. | as above |
+| `collection-percent` | The same, the chart in percent, with a folded note under it. | as above, and `percentTitle`, `percentHelp` |
 | `collection-run` | Three attempts selected. Change the kit, attempt count or destination, then record and undo. | `used`, `auto`, `times`, `reached` |
 | `collection-target-10` | A target below 15: `count` names it; the chart shows — past it. | `count`, `chance` |
 | `collection-r-item` | An R item: two rows a level. | as `collection-plan` |

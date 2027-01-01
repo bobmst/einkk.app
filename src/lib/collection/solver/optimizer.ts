@@ -6,7 +6,7 @@ import { bestPolicyMix, dotActive, dualMaster } from "./master";
 export function emptySolution(complete: boolean): Solution {
   return { raw: { feasible: true, converged: true, iterations: 0, relativeGap: 0 },
     unit: complete ? Infinity : 0, usage: zeroAmounts(), perUnit: zeroAmounts(),
-    probabilities: zeroAmounts(), mix: [], prices: [0, 0, 0] };
+    probabilities: zeroAmounts(), prices: [0, 0, 0] };
 }
 
 /** Dual column generation for the existing expected-inventory model, three materials only. */
@@ -90,7 +90,6 @@ export const optimizeCapacity: Optimizer = (oracle, { start, target, availableAt
     raw: { feasible, converged: converged && relativeGap <= 1e-8, iterations,
       dualValue: master.value / scale, policies: policies.length, relativeGap },
     unit, usage, perUnit, probabilities,
-    mix: mix.indices.map((p, j) => ({ weight: mix.weights[j], policy: policies[p] })),
     prices: MATERIALS.map((_, m) => active.includes(m) ? master.lambda[m] / available[m] : 0),
   };
 };

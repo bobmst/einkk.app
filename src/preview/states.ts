@@ -480,7 +480,7 @@ export const STATES: PreviewState[] = [
     { level: "7", exp: "1200", kits: ["300", "70", "40"] }, "icons",
     ["use", "count", "items", "chance", "about", "usage", "record", "normal", "super", "undo", "marks", "goTo"]),
   collectionState("collection-percent", "The same, the chart in percent",
-    { level: "7", exp: "1200", kits: ["300", "70", "40"] }, "percent", ["use", "goTo"]),
+    { level: "7", exp: "1200", kits: ["300", "70", "40"] }, "percent", ["use", "goTo", "percentTitle", "percentHelp"]),
   collectionState("collection-target-10", "Target 10, from the start",
     { target: 10, kits: ["200", "50", "0"] }, "percent", ["count", "chance"]),
   collectionState("collection-run", "Record three upgrades in one go",

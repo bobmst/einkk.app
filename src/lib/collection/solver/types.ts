@@ -26,8 +26,7 @@ export interface Solution {
   usage: Amounts;
   perUnit: Amounts;
   probabilities: Amounts;
-  /** Added here: the policies mixed, and what one attempt with each kit costs at the optimum. */
-  mix: { weight: number; policy: Policy }[];
+  /** Added here: what one attempt with each kit costs at the optimum. */
   prices: number[];
 }
 export interface Policy {

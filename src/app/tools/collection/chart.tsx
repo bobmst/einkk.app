@@ -1,5 +1,5 @@
 "use client";
-// The kit chart: for every level and part of its EXP, how good each kit is there, the best at 100%.
+// The kit chart: for every level and part of its EXP, how good each kit is at its start, the best at 100%.
 // The same cells show as marks or as percentages; the choice stays in this browser. On a wide screen the three
 // stages (0-4, 5-9, 10-14) are side by side, otherwise one shows at a time.
 import { memo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -140,7 +140,7 @@ export default memo(function KitChart({ cells, request, current, c }: {
                         {part === 0 && <th scope="rowgroup" rowSpan={perLevel}>{lv}</th>}
                         <td>{from}–{to}</td>
                         {MATERIALS.map((m) => {
-                          const x = cell?.pct[m] ?? null;                 // null: past the target, or no such kits
+                          const x = cell?.pct[m] ?? null;                 // null: past the target, or the item's own row and no such kits
                           const mark = cell?.mark[m];
                           if (x === null || !mark) return <td key={m}>—</td>;
                           return (
@@ -159,6 +159,13 @@ export default memo(function KitChart({ cells, request, current, c }: {
           </Box>
         ))}
       </Box>
+      {/* folded, like the page details in the feedback dialog */}
+      {view === "percent" && (
+        <Box component="details" sx={{ mt: 1.5, "& summary": { cursor: "pointer" } }}>
+          <Typography component="summary" variant="body2" sx={{ color: "text.secondary" }}>{c.percentTitle}</Typography>
+          <Typography variant="body2" sx={{ mt: 0.5, pl: 2 }}>{c.percentHelp}</Typography>
+        </Box>
+      )}
     </Card>
   );
 });

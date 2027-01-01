@@ -2,8 +2,8 @@
 // scipy's linear programming (the "LP" values, 2026-12-31), and the averages players publish.
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_KITS, MARKS, MATERIALS, exactScores, kitsNow, plan, recordRun, rowOf, runOf, table, work,
-  type Cell, type Material, type Request, type Row,
+  MARKS, MATERIALS, exactScores, kitsNow, plan, pricesOf, recordRun, rowOf, runOf, table, work,
+  type Material, type Request, type Row,
 } from "./plan";
 import LP from "./lp-scores.json";
 import { ITEMS, MAX_LEVEL, RULES, TARGETS, type Item, type Target } from "./rules";
@@ -13,8 +13,10 @@ const ask = (item: Item, level: number, exp: number, target: Target, k: Request[
   ({ item, start: { level, exp }, target, kits: k });
 const total = (a: Request["kits"]) => a.R + a.SR + a.SSR;
 
-/** level, EXP from, then R, SR, SSR; null for a kit the stock hasn't got. Written by lp_check.py --scores --json. */
-const LP_TABLES = LP as { item: Item; target: Target; stock: string; cells: number[][] }[];
+/** Level, EXP from, then the scores of R, SR and SSR there. Written by lp_check.py --tables. */
+const LP_TABLES = LP as { item: Item; stock: string; prices: number[]; cells: number[][] }[];
+/** What the site owner has; most numbers below are for it. */
+const OWNER = kits(424, 436, 293);
 
 /** One best mark, on the plan's kit, at 100%, and nothing else that high. */
 function oneBest({ pct, mark, main }: Row) {
@@ -33,20 +35,19 @@ describe("rules", () => {
   });
 });
 
-describe("average use, one kit only, 0 to 15", () => {
-  // upgrades (10 kits each)
+describe("how many items a stock can finish, one kit only, 0 to 15", () => {
+  // upgrades (10 kits each) one item takes on average
   it.each([
     ["SR", "R", 86.06], ["SR", "SR", 26.7], ["SR", "SSR", 11.72],
     ["R", "R", 17.01], ["R", "SR", 5.74], ["R", "SSR", 3],
   ] as const)("%s item with %s kits: %f", (item, kit, uses) => {
     const p = plan(ask(item, 0, 0, 15, { ...kits(0, 0, 0), [kit]: 5000 }));
-    expect(p.kitsForThis[kit] / 10).toBeCloseTo(uses, 2);
+    expect(500 / p.count).toBeCloseTo(uses, 2);
     expect(p.kit).toBe(kit);
-    expect(p.count).toBeCloseTo(500 / uses, 0);
   });
 });
 
-describe("how many items a stock finishes", () => {
+describe("how many items a stock can finish", () => {
   it.each([
     ["SR", 0, 0, 15, [6000, 2000, 1000], 24.326047],     // SHIKI1255's planner: 24.33
     ["SR", 0, 0, 15, [3000, 1000, 500], 12.163024],
@@ -75,32 +76,84 @@ describe("how many items a stock finishes", () => {
     for (const [item, level, exp] of [["SR", 14, 0], ["SR", 7, 1200], ["R", 7, 400]] as const) {
       const at = (k: number) => plan(ask(item, level, exp, 15, kits(300 * k, 70 * k, 40 * k)));
       expect(at(2).count).toBeCloseTo(at(1).count * 2, 6);
-      expect(at(2).kitsForThis.SR).toBeCloseTo(at(1).kitsForThis.SR, 6);
     }
   });
 });
 
-describe("the stock the owner checked in the game's planner: SR item to 15 with 424/436/293", () => {
-  // counts and kits are SHIKI1255's planner's and scipy's, 2026-12-31
+describe("the prices", () => {
+  it.each(LP_TABLES)("$item item with $stock: the linear program's", ({ stock, prices }) => {
+    const [R, SR, SSR] = stock.split("/").map(Number);
+    pricesOf(kits(R, SR, SSR)).forEach((p, k) => expect(p).toBeCloseTo(prices[k], 5));
+  });
+
+  it("come from the whole tens of the stock and three months of income", () => {
+    expect(pricesOf(kits(429, 439, 299))).toEqual(pricesOf(kits(420, 430, 290)));
+    // nothing in stock: the income's own ratio, the study's long-term prices
+    expect(pricesOf(kits(9, 9, 9)).map((p) => p.toFixed(3))).toEqual(["1.000", "3.144", "7.475"]);
+  });
+
+  it.each([[999999, 0, 0], [0, 999999, 0], [0, 0, 999999], [999999, 999999, 999999], [0, 0, 0]])("%i/%i/%i: all above 0", (R, SR, SSR) => {
+    for (const p of pricesOf(kits(R, SR, SSR))) expect(p).toBeGreaterThan(0.1);
+  });
+});
+
+describe("the owner's stock, an SR item to 15", () => {
+  // counts are SHIKI1255's planner's and scipy's; percentages the study's (pct_table.md, +3 months), 2026-12-31
   it.each([
-    [5, 0, "SR", 6.415204, 40], [5, 200, "SR", 6.455, 40], [8, 0, "SSR", 9.047114, 10],
-    [5, 2800, "R", 7.186537, 10], [5, 2500, "SR", 7.071367, 10],
-    [10, 0, "SSR", 11.88585, 10], [14, 0, "SSR", 54.994659, 10],
-  ] as const)("from %i/%i: %s, %f items, %i kits now", (level, exp, kit, count, now) => {
-    const w = work(ask("SR", level, exp, 15, kits(424, 436, 293)));
+    [5, 0, "SR", 6.415204, 40, [95, 100, 98]], [5, 2000, "R", 6.913755, 50, [100, 98, 94]],
+    [8, 0, "SSR", 9.047114, 10, [82, 96, 100]], [11, 0, "SSR", 16.576549, 30, [56, 91, 100]],
+    [14, 0, "SR", 54.994659, 40, [71, 100, 91]],
+  ] as const)("from %i/%i: %s, %f items, %i kits now", (level, exp, kit, count, now, [R, SR, SSR]) => {
+    const w = work(ask("SR", level, exp, 15, OWNER));
     expect(w.plan.kit).toBe(kit);
     expect(w.plan.count).toBeCloseTo(count, 5);
     expect(kitsNow(w.plan.run)).toBe(now);
-    // the item's own cell says the same, also from 10/0, where its mean leans to SR kits
+    expect(w.plan.now!.pct).toEqual({ R, SR, SSR });
     expect(w.table[level * 3 + Math.floor(exp / 1000)]).toMatchObject({ level, ...w.plan.now });
   });
 
-  it("from 5/0: the kits one item takes, and how good each kit is now", () => {
-    const p = plan(ask("SR", 5, 0, 15, kits(424, 436, 293)));
-    expect(MATERIALS.map((m) => p.kitsForThis[m].toFixed(1))).toEqual(["65.5", "67.0", "45.2"]);
-    expect(p.now!.pct).toEqual({ R: 95, SR: 100, SSR: 99 });
-    // at 2500 an SSR kit wastes half its EXP, and says so
-    expect(plan(ask("SR", 5, 2500, 15, kits(424, 436, 293))).now!.pct).toEqual({ R: 80, SR: 100, SSR: 77 });
+  it("has one table, wherever the item is and whatever its target", () => {
+    const at = (level: number, exp: number, target: Target) => table(ask("SR", level, exp, target, OWNER));
+    const a = at(5, 0, 15), b = at(11, 1300, 15);
+    const own = [5 * 3, 11 * 3 + 1];
+    a.forEach((c, i) => { if (!own.includes(i)) expect(b[i]).toEqual(c); });
+    expect(at(0, 0, 10)).toEqual(at(0, 0, 15).slice(0, 30));
+  });
+
+  it("the item's own row is at its exact EXP, the others at the EXP they start from", () => {
+    const w = work(ask("SR", 5, 2500, 15, OWNER)), scores = exactScores(ask("SR", 5, 2500, 15, OWNER));
+    expect(w.table[17].pct).toEqual(rowOf(scores[5 * 30 + 25], "SR").pct);
+    expect(w.table[16].pct).toEqual(rowOf(scores[5 * 30 + 10], "SR").pct);
+  });
+
+  it("two kits worth the same: the lower rarity, and the other shows 99%", () => {
+    const { now, kit } = plan(ask("SR", 6, 0, 15, OWNER)), s = exactScores(ask("SR", 6, 0, 15, OWNER))[6 * 30];
+    expect([s.SR, s.SSR]).toEqual([expect.closeTo(1, 9), expect.closeTo(1, 9)]);
+    expect(kit).toBe("SR");
+    expect(now).toMatchObject({ main: "SR", pct: { SR: 100, SSR: 99 }, mark: { SR: "best", SSR: "good" } });
+  });
+});
+
+describe("when the best kit has run out", () => {
+  // SR item at 5/0 without SR kits: R wastes 2.4% of its worth, SSR 0.9% of one 7 times as high
+  const short = ask("SR", 5, 0, 15, kits(420, 0, 290));
+
+  it("the next is the one that wastes least, not the one with the highest percentage", () => {
+    const { kit, now, run } = plan(short), s = exactScores(short)[5 * 30], p = pricesOf(short.kits);
+    expect([s.R, s.SSR].map((x) => (x * 100).toFixed(2))).toEqual(["97.63", "99.12"]);
+    expect((1 - s.R) * p[0]).toBeCloseTo(0.024, 3);
+    expect((1 - s.SSR) * p[2]).toBeCloseTo(0.063, 2);
+    expect(kit).toBe("R");
+    expect(now).toEqual({ main: "R", pct: { R: 98, SR: null, SSR: 99 }, mark: { R: "best", SR: null, SSR: "good" } });
+    expect(run[0].kit).toBe("R");
+  });
+
+  it("the other rows still show every kit, as if there were enough", () => {
+    table(short).forEach((c, i) => {
+      if (i === 15) return;
+      oneBest(c);
+      for (const m of MATERIALS) expect(c.pct[m]).not.toBeNull();
+    });
   });
 });
 
@@ -109,8 +162,8 @@ describe("the edges", () => {
     for (const k of [kits(0, 0, 0), kits(9, 9, 9)]) {
       const w = work(ask(item, 3, 0, 15, k));
       expect(w.plan).toMatchObject({ state: "no-kits", count: 0, chance: 0 });
-      // the default stock's; there the first cell is the item's own
-      expect(w.table.slice(1)).toEqual(table(ask(item, 0, 0, 15, DEFAULT_KITS)).slice(1));
+      expect(w.plan).toMatchObject({ kit: null, now: null, run: [] });
+      w.table.forEach(oneBest);                            // three months of income alone
     }
   });
 
@@ -123,12 +176,13 @@ describe("the edges", () => {
   it("a kit below 10 is never advised", () => {
     const w = work(ask("SR", 11, 0, 15, kits(500, 9, 9)));
     expect(w.plan.kit).toBe("R");
-    for (const x of [w.plan.now, ...w.table]) {
-      expect(x).toMatchObject({ main: "R", pct: { R: 100, SR: null, SSR: null }, mark: { R: "best", SR: null, SSR: null } });
+    for (const x of [w.plan.now, w.table[33]]) {
+      expect(x).toMatchObject({ main: "R", pct: { SR: null, SSR: null }, mark: { R: "best", SR: null, SSR: null } });
     }
+    expect(w.plan.run.every((s) => s.kit === "R")).toBe(true);
   });
 
-  it.each(ITEMS)("%s item: every start, target and kind of stock gives a plan that fits the stock", (item) => {
+  it.each(ITEMS)("%s item: every start, target and kind of stock gives a plan", (item) => {
     const stocks = [kits(300, 70, 40), kits(999999, 999999, 999999), kits(999999, 10, 10), kits(10, 0, 999999),
       kits(0, 40, 0), kits(10, 10, 10)];
     for (const target of TARGETS) for (let level = 0; level < target; level++) for (const k of stocks) {
@@ -138,12 +192,15 @@ describe("the edges", () => {
         expect(w.plan.count).toBeGreaterThan(0);
         expect(w.plan.now!.main).toBe(w.plan.kit);
         expect(w.plan.run[0].kit).toBe(w.plan.kit);
-        [w.plan.now!, ...w.table].forEach(oneBest);
+        const own = w.table.findIndex((c) => c.level === level && exp >= c.from && exp < c.to);
+        w.table.forEach((c, i) => { if (i !== own) oneBest(c); });
+        expect(MATERIALS.filter((m) => w.plan.now!.mark[m] === "best")).toEqual([w.plan.kit]);
         expect(w.plan.chance).toBeGreaterThanOrEqual(0);
         expect(w.plan.chance).toBeLessThanOrEqual(1);
         for (const m of MATERIALS) {
           expect(w.plan.now!.pct[m] === null).toBe(k[m] < 10);
-          if (w.plan.count >= 1) expect(w.plan.kitsForThis[m]).toBeLessThanOrEqual(k[m] * (1 + 1e-6));
+          expect(w.plan.kitsForThis[m]).toBeGreaterThanOrEqual(0);
+          if (w.plan.chance === 1) expect(w.plan.kitsForThis[m]).toBeLessThanOrEqual(k[m] + 1e-9);
         }
       }
     }
@@ -179,94 +236,66 @@ describe("the chance to finish this one", () => {
   });
 });
 
+describe("the average use", () => {
+  it("is what a player who takes the best kit everywhere uses, worked out forwards", () => {
+    for (const [item, level, exp, target] of [["SR", 5, 0, 15], ["SR", 11, 1300, 15], ["R", 0, 0, 15], ["R", 3, 700, 10]] as const) {
+      const r = ask(item, level, exp, target, kits(9000, 9000, 9000)), s = exactScores(r), { exp_per_level, materials } = RULES[item];
+      const per = exp_per_level / 100, end = target * per, here = new Float64Array(end + 1), uses = kits(0, 0, 0);
+      here[level * per + exp / 100] = 1;
+      for (let i = 0; i < end; i++) {
+        const lv = Math.floor(i / per), kit = MATERIALS.find((m) => s[i][m] > 1 - 1e-6)!, p = materials[kit].success_rates[lv];
+        uses[kit] += here[i] * 10;
+        here[Math.min(end, (Math.floor(lv / 5) + 1) * 5 * per)] += here[i] * p;
+        here[Math.min((lv + 1) * per, i + materials[kit].exp_per_action / 100)] += here[i] * (1 - p);
+      }
+      expect(here[end]).toBeCloseTo(1, 9);
+      for (const m of MATERIALS) expect(plan(r).kitsForThis[m], `${item} ${level}/${exp} ${m}`).toBeCloseTo(uses[m], 6);
+    }
+  });
+
+  it("goes on with the next best kit when one runs out, and says what is missing when all do", () => {
+    const at = (R: number, SR: number, SSR: number) => plan(ask("SR", 5, 0, 15, kits(R, SR, SSR)));
+    expect(at(5000, 0, 0).kitsForThis).toMatchObject({ SR: 0, SSR: 0 });
+    expect(at(5000, 0, 0).kitsForThis.R).toBeGreaterThan(300);
+    const few = at(20, 0, 0);
+    expect(few.chance).toBeLessThan(0.1);
+    expect(total(few.kitsForThis)).toBeGreaterThan(100);
+  });
+});
+
 describe("the table", () => {
-  // from lp_check.py --scores: the kits' prices are the LP's own dual values, the rest is worked out there
-  it.each(LP_TABLES)("$item item to $target with $stock: the linear program's scores", ({ item, target, stock, cells }) => {
-    const [R, SR, SSR] = stock.split("/").map(Number);
-    const request = ask(item, 0, 0, target, kits(R, SR, SSR)), t = table(request), scores = exactScores(request).cells;
+  it.each(LP_TABLES)("$item item with $stock: the linear program's scores", ({ item, stock, cells }) => {
+    const [R, SR, SSR] = stock.split("/").map(Number), scores = exactScores(ask(item, 0, 0, 15, kits(R, SR, SSR)));
+    expect(cells).toHaveLength(item === "SR" ? 45 : 30);
     for (const [level, from, ...want] of cells) {
-      const c = t.findIndex((x) => x.level === level && x.from === from), top = Math.max(...MATERIALS.map((m) => scores[c][m] ?? 0));
-      MATERIALS.forEach((m, k) => {
-        if (want[k] === null) expect(scores[c][m]).toBeNull();
-        else expect(scores[c][m]! / top).toBeCloseTo(want[k], 4);
-      });
+      const s = scores[(level * RULES[item].exp_per_level + from) / 100];
+      MATERIALS.forEach((m, k) => expect(s[m], `${level}/${from} ${m}`).toBeCloseTo(want[k], 5));
     }
   });
 
   it.each([["SR", 3, 1000], ["R", 2, 500]] as const)("%s item: %i cells a level, one best mark in each", (item, cells, exp) => {
-    for (const target of TARGETS) for (const k of [DEFAULT_KITS, kits(0, 40, 20), kits(500, 500, 500), kits(4000, 400, 150)]) {
+    for (const target of TARGETS) for (const k of [kits(0, 0, 0), kits(0, 40, 20), kits(500, 500, 500), kits(4000, 400, 150)]) {
       const t = table(ask(item, 0, 0, target, k));
       expect(t).toHaveLength(target * cells);
       expect(t[1]).toMatchObject({ level: 0, from: exp, to: exp * 2 });
-      for (const c of t) {
-        oneBest(c);
-        for (const m of MATERIALS) expect(c.pct[m] === null).toBe(k[m] < 10);
-      }
+      t.slice(1).forEach(oneBest);
     }
   });
 
-  it("the plan's kit scores 1 at the item's exact EXP: never worse than another there", () => {
-    for (const item of ITEMS) for (let level = 0; level < 15; level++) for (let exp = 0; exp < RULES[item].exp_per_level; exp += 300) {
-      const request = ask(item, level, exp, 15, kits(500, 300, 100));
-      const here = exactScores(request).states[(level * RULES[item].exp_per_level + exp) / 100];
-      expect(here[plan(request).kit!], `${item} ${level}/${exp}`).toBeCloseTo(1, 6);
-      expect(Math.max(...MATERIALS.map((m) => here[m]!))).toBeCloseTo(1, 6);
+  it("no kit is ever worth more than its price, and one always is", () => {
+    for (const item of ITEMS) for (const k of [OWNER, kits(0, 0, 0), kits(3000, 100, 30)]) {
+      for (const s of exactScores(ask(item, 0, 0, 15, k))) expect(Math.max(...MATERIALS.map((m) => s[m]))).toBeCloseTo(1, 9);
     }
-  }, 60_000);
-
-  it("where the plan never comes, before the item's own phase, the best score is the best kit", () => {
-    for (const item of ITEMS) for (const k of [kits(424, 436, 293), kits(300, 70, 40), kits(0, 200, 50)]) {
-      const request = ask(item, 10, 0, 15, k), t = table(request), { cells } = exactScores(request);
-      t.forEach((c, i) => {
-        if (c.level < 10) expect(cells[i][c.main], `${item} ${c.level}/${c.from}`).toBeCloseTo(Math.max(...MATERIALS.map((m) => cells[i][m] ?? 0)), 6);
-      });
-    }
-  });
-
-  it("leaves out a kit the player has fewer than 10 of", () => {
-    const pcts = (target: Target, k: Request["kits"]) => table(ask("SR", 0, 0, target, k)).map((c) => c.pct);
-    expect(pcts(15, kits(300, 70, 9)).every((r) => r.SSR === null && r.R !== null)).toBe(true);
-    expect(pcts(5, kits(0, 0, 100)).every((r) => r.SSR === 100 && r.R === null)).toBe(true);
   });
 
   it("reads the marks off the whole percentages", () => {
-    const at = (pct: number) => rowOf({ R: 1, SR: pct / 100, SSR: null }, "R").mark;
+    const at = (pct: number) => rowOf({ R: 1, SR: pct / 100, SSR: 0 }, "R").mark;
     expect([99, MARKS.good, MARKS.good - 1, MARKS.usable, MARKS.usable - 1, 0].map((x) => at(x).SR))
       .toEqual(["good", "good", "usable", "usable", "avoid", "avoid"]);
     // 89.6% shows as 90%, so its mark is 90%'s
-    expect(rowOf({ R: 1, SR: 0.896, SSR: null }, "R")).toEqual({ main: "R", pct: { R: 100, SR: 90, SSR: null }, mark: { R: "best", SR: "good", SSR: null } });
-    // the plan's kit is the only best, also where another is worth as much, or more over the whole cell
-    expect(rowOf({ R: 1, SR: 0.998, SSR: 0.5 }, "SR")).toEqual({ main: "SR", pct: { R: 99, SR: 100, SSR: 50 }, mark: { R: "good", SR: "best", SSR: "avoid" } });
-  });
-});
-
-/** Items a stock is good for when every upgrade, from level 0, takes the best kit of its cell. */
-function following(item: Item, k: Request["kits"], cells: Cell[]): number {
-  const { exp_per_level: per, materials } = RULES[item], width = cells[0].to;
-  const visits = new Map<number, number>([[0, 1]]), uses = kits(0, 0, 0);
-  for (let at = 0; at < MAX_LEVEL * per; at += 100) {        // `at`: the EXP from level 0
-    const here = visits.get(at) ?? 0, level = Math.floor(at / per), milestone = (Math.floor(level / 5) + 1) * 5 * per;
-    if (!here) continue;
-    const kit: Material = cells[Math.floor(at / width)].main, { success_rates, exp_per_action } = materials[kit];
-    uses[kit] += here;
-    const add = (to: number, p: number) => visits.set(to, (visits.get(to) ?? 0) + here * p);
-    add(milestone, success_rates[level]);
-    add(Math.min((level + 1) * per, at + exp_per_action), 1 - success_rates[level]);        // nothing is left over at a phase
-  }
-  return Math.min(...MATERIALS.filter((m) => uses[m] > 0).map((m) => k[m] / 10 / uses[m]));
-}
-
-describe("a player who always takes the best mark", () => {
-  // worked out on their own by the design's check_site.mjs, 2026-12-31
-  it.each([
-    ["SR", [300, 70, 40], 1.009, 0.876],
-    ["SR", [6000, 2000, 1000], 24.326, 22.64],
-    ["SR", [2000, 500, 100], 5.323, 5.263],
-    ["R", [300, 70, 40], 4.429, 4],
-  ] as const)("%s item with %j: the plan %f, the table %f", (item, [r, sr, ssr], best, table) => {
-    const k = kits(r, sr, ssr), w = work(ask(item, 0, 0, 15, k));
-    expect(w.plan.count).toBeCloseTo(best, 3);
-    expect(following(item, k, w.table)).toBeCloseTo(table, 3);
+    expect(rowOf({ R: 1, SR: 0.896, SSR: 0.5 }, "R")).toEqual({ main: "R", pct: { R: 100, SR: 90, SSR: 50 }, mark: { R: "best", SR: "good", SSR: "avoid" } });
+    // the kit to use is the only best, also where another is worth as much
+    expect(rowOf({ R: 1, SR: 1, SSR: 0.5 }, "R").pct).toEqual({ R: 100, SR: 99, SSR: 50 });
   });
 });
 
@@ -275,13 +304,24 @@ describe("recording results", () => {
   const r = ask("SR", 7, 1200, 15, kits(300, 70, 40));
 
   it("by plan takes the plan's kit at each step", () => {
-    const run = runOf(r, null);
-    expect(plan(r).run).toEqual(run);                         // the worker's own copy
-    expect(run.slice(0, 3).map((s) => s.kit)).toEqual(["R", "R", "R"]);
-    expect(after(r, null, 3, "normal")).toEqual({ start: { level: 7, exp: 1800 }, kits: kits(270, 70, 40) });
-    const mixed = ask("SR", 5, 0, 15, kits(424, 436, 293));
-    expect(runOf(mixed, null).map((s) => s.kit).join(" ")).toBe("SR SR SR SR R R R R R");
+    const mixed = ask("SR", 5, 0, 15, OWNER), run = runOf(mixed, null);
+    expect(plan(mixed).run).toEqual(run);                     // the worker's own copy
+    expect(run.map((s) => s.kit).join(" ")).toBe("SR SR SR SR R R R R R");
     expect(after(mixed, null, 5, "normal")).toEqual({ start: { level: 5, exp: 2200 }, kits: kits(414, 396, 293) });
+  });
+  it("the owner's example: 15 R kits all normal, or a super success on the 7th", () => {
+    const many = ask("SR", 5, 0, 15, kits(500, 300, 100));
+    expect(after(many, "R", 15, "normal")).toEqual({ start: { level: 6, exp: 0 }, kits: kits(350, 300, 100) });
+    expect(after(many, "R", 7, "super")).toEqual({ start: { level: 10, exp: 0 }, kits: kits(430, 300, 100) });
+  });
+  it("from 9 to 10, by a normal result and by a super success", () => {
+    const nine = ask("SR", 9, 2000, 15, OWNER);
+    expect(after(nine, "SSR", 1, "normal")!.start).toEqual({ level: 10, exp: 0 });
+    expect(after(nine, "R", 1, "super")!.start).toEqual({ level: 10, exp: 0 });
+    expect(after(nine, "R", 1, "normal")!.start).toEqual({ level: 9, exp: 2200 });
+    expect(runOf(nine, null).at(-1)!.to).toEqual({ level: 10, exp: 0 });
+    // the advice follows: 10 is a new stretch
+    expect(plan({ ...nine, start: { level: 10, exp: 0 } }).now).not.toEqual(plan(nine).now);
   });
   it("one kit only, the last a super success: on to the next milestone, the rest dropped", () => {
     expect(after(r, "R", 5, "super")).toEqual({ start: { level: 10, exp: 0 }, kits: kits(250, 70, 40) });
@@ -311,9 +351,10 @@ describe("recording results", () => {
       expect(runOf(ask("SR", 5, 0, 15, kits(9, 9, 9)), only)).toEqual([]);
     }
   });
-  it("by plan goes on with the other kits when the plan's runs out", () => {
-    const run = runOf(ask("SR", 10, 0, 15, kits(30, 10, 20)), null);
-    expect(run).toHaveLength(6);
-    expect(run.filter((s) => s.kit === "SSR")).toHaveLength(2);
+  it("by plan goes on with the next best kit when the plan's runs out", () => {
+    const run = runOf(ask("SR", 11, 0, 15, kits(200, 10, 10)), null);
+    expect(run.slice(0, 3).map((s) => s.kit)).toEqual(["SSR", "SR", "R"]);
+    expect(run.at(-1)!.to.level).toBe(12);
+    expect(kitsNow(run)).toBe(10);
   });
 });

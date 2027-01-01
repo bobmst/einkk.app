@@ -125,6 +125,11 @@ it("shows the chart as marks or percentages, and remembers which", () => {
   expect(cells().every((c) => /^\d+%$/.test(c))).toBe(true);
   expect(host.textContent).not.toContain("Efficiency, best kit = 100%");
   expect(localStorage.getItem("collection.view")).toBe("percent");
+  const note = host.querySelector("details")!;
+  expect(note.open).toBe(false);
+  expect(note.querySelector("summary")!.textContent).toBe("What the percentages mean");
+  click("Icons");
+  expect(host.querySelector("details")).toBeNull();
 });
 
 it("without a usable stock it still shows the chart, and nothing to record", () => {
