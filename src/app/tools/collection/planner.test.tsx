@@ -197,7 +197,7 @@ it("checks intake only on opening feedback and waits before showing unavailable"
   fetched.mockReturnValueOnce(new Promise<Response>((resolve) => { complete = resolve; }));
   open({});
   expect(fetched).not.toHaveBeenCalled();
-  expect(host.querySelector('footer a[href="https://ko-fi.com/bobmst"][target="_blank"][rel="noopener"]')).toBeTruthy();
+  expect(host.querySelector('footer a[href*="ko-fi.com"]')).toBeNull();
   click("Report a problem");
   expect(fetched).toHaveBeenCalledOnce();
   expect(fetched.mock.calls[0][0]).toBe("/api/health");

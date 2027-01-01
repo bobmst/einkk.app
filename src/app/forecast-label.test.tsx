@@ -60,3 +60,10 @@ describe.each(LANGS)("forecast label, %s", (lang) => {
     expect(page).not.toContain(t.beforeRaid);
   });
 });
+
+it("keeps feedback but no sponsorship in the raid footer", async () => {
+  await show("live-day1", "en");
+  const footer = host!.querySelector('a[href="https://enikk.app"]')!.parentElement!;
+  expect(footer.textContent).toContain(text("en").feedback);
+  expect(footer.querySelector('a[href*="ko-fi.com"]')).toBeNull();
+});

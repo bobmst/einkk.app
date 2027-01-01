@@ -72,3 +72,15 @@ it("names the tab in the player's language, the raid's title kept as it is", () 
   open("es", "collection");
   expect(document.title).toBe("Sala de simulación de Einkk — tagline");
 });
+
+it.each(["raid", "collection"] as const)("only offers support in the expanded %s sidebar", (page) => {
+  open("en", page);
+  const support = () => sidebar().querySelector('a[href="https://ko-fi.com/bobmst"]');
+  expect(support()).toBeNull();
+  act(() => toggle().click());
+  expect(support()?.textContent).toBe(text("en").support);
+  expect(support()?.getAttribute("target")).toBe("_blank");
+  expect(support()?.getAttribute("rel")).toBe("noopener");
+  act(() => toggle().click());
+  expect(support()).toBeNull();
+});

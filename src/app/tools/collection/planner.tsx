@@ -21,7 +21,7 @@ import { collectionText } from "@/lib/collection/text";
 import { useWork, type Answer } from "@/lib/collection/use-work";
 import { LOCALES, langStore, serverStore, text, type Lang, type Text } from "@/lib/i18n";
 import { health, type Health } from "@/lib/outbox";
-import FeedbackForm, { FeedbackLinks, type PageDetails } from "../../feedback-form";
+import FeedbackForm, { FeedbackLink, type PageDetails } from "../../feedback-form";
 import SiteHeader from "../../site-header";
 import KitChart from "./chart";
 import Choice from "./choice";
@@ -84,7 +84,7 @@ function CollectionFooter({ form, lang, t, methods }: { form: Form; lang: Lang; 
         {methods}{" "}
         <Link href={CREDIT.href} target="_blank" rel="noopener" color="inherit">{CREDIT.name}</Link>
       </Typography>
-      <FeedbackLinks t={t} onOpen={open} />
+      <FeedbackLink t={t} onOpen={open} />
       {dialog && <FeedbackForm open onClose={() => setDialog(null)} health={dialog.health} details={dialog.details} t={t} />}
     </Stack>
   );

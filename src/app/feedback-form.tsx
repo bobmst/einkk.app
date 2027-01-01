@@ -30,16 +30,11 @@ export const FEEDBACK_DRAFT = "einkk.feedback-draft";
 /** Turnstile's widget height, kept free before it renders so the dialog doesn't grow. */
 const TURNSTILE_HEIGHT = 65;
 
-export function FeedbackLinks({ t, onOpen }: { t: Text; onOpen: () => void }) {
+export function FeedbackLink({ t, onOpen }: { t: Text; onOpen: () => void }) {
   return (
-    <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "center", rowGap: 0.5 }}>
-      <Link component="button" type="button" onClick={onOpen} variant="note" sx={{ color: "text.secondary" }}>
-        {t.feedback}
-      </Link>
-      <Link href="https://ko-fi.com/bobmst" target="_blank" rel="noopener" variant="note" sx={{ color: "text.secondary" }}>
-        {t.support}
-      </Link>
-    </Stack>
+    <Link component="button" type="button" onClick={onOpen} variant="note" sx={{ color: "text.secondary" }}>
+      {t.feedback}
+    </Link>
   );
 }
 

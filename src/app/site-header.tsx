@@ -30,11 +30,16 @@ import { navStore } from "@/lib/nav";
 import { chooseMode } from "@/lib/theme-storage";
 
 // Thin, unfilled outlines keep the two page links and the panel control visually related.
-function NavIcon({ name }: { name: SitePage | "panel" }) {
+function NavIcon({ name }: { name: SitePage | "panel" | "support" }) {
   return (
     <SvgIcon fontSize="small" sx={{ fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinejoin: "round", strokeLinecap: "round" }}>
       {name === "panel" ? (
         <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></>
+      ) : name === "support" ? (
+        <>
+          <path d="M3 5h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 7h1.5a3.5 3.5 0 0 1 0 7H17" />
+          <path fill="currentColor" stroke="none" d="M10 15 6.8 12A2.1 2.1 0 0 1 10 9.2 2.1 2.1 0 0 1 13.2 12Z" />
+        </>
       ) : name === "raid" ? (
         <path d="M3 4v15a1 1 0 0 0 1 1h17M6.5 14l4.5-5 4 3 5.5-7" />
       ) : (
@@ -150,9 +155,18 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
           </ListItemButton>
         ))}
       </List>
-      <Box className="nav-settings" sx={{ display: "flex", alignItems: "center", mt: "auto", p: 1.25 }}>
-        <LanguageSetting lang={lang} t={t} />
-        <ThemeSetting t={t} />
+      <Box sx={{ mt: "auto" }}>
+        {(phone || open) && (
+          <ListItemButton component="a" href="https://ko-fi.com/bobmst" target="_blank" rel="noopener"
+                          sx={{ minHeight: 44, mx: 1.25, px: 1.25, gap: 1.5, borderRadius: 0.6, color: "text.secondary" }}>
+            <NavIcon name="support" />
+            <Typography variant="body2">{t.support}</Typography>
+          </ListItemButton>
+        )}
+        <Box className="nav-settings" sx={{ display: "flex", alignItems: "center", px: 1.25, pb: 1.25 }}>
+          <LanguageSetting lang={lang} t={t} />
+          <ThemeSetting t={t} />
+        </Box>
       </Box>
     </>
   );
