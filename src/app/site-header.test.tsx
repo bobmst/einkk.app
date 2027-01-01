@@ -78,7 +78,9 @@ it.each(["raid", "collection"] as const)("only offers support in the expanded %s
   const support = () => sidebar().querySelector('a[href="https://ko-fi.com/bobmst"]');
   expect(support()).toBeNull();
   act(() => toggle().click());
-  expect(support()?.textContent).toBe(text("en").support);
+  expect(support()?.textContent).toBe("");
+  expect(support()?.getAttribute("aria-label")).toBe(text("en").support);
+  expect(support()?.querySelector("svg")).toBeTruthy();
   expect(support()?.getAttribute("target")).toBe("_blank");
   expect(support()?.getAttribute("rel")).toBe("noopener");
   act(() => toggle().click());

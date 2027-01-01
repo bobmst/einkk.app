@@ -157,11 +157,12 @@ export default function SiteHeader({ page, tagline, lang, t, children }: {
       </List>
       <Box sx={{ mt: "auto" }}>
         {(phone || open) && (
-          <ListItemButton component="a" href="https://ko-fi.com/bobmst" target="_blank" rel="noopener"
-                          sx={{ minHeight: 44, mx: 1.25, px: 1.25, gap: 1.5, borderRadius: 0.6, color: "text.secondary" }}>
-            <NavIcon name="support" />
-            <Typography variant="body2">{t.support}</Typography>
-          </ListItemButton>
+          <Tooltip title={t.support} placement="right">
+            <IconButton href="https://ko-fi.com/bobmst" target="_blank" rel="noopener" aria-label={t.support}
+                        sx={{ width: 44, height: 44, ml: 1, color: "text.secondary" }}>
+              <NavIcon name="support" />
+            </IconButton>
+          </Tooltip>
         )}
         <Box className="nav-settings" sx={{ display: "flex", alignItems: "center", px: 1.25, pb: 1.25 }}>
           <LanguageSetting lang={lang} t={t} />
