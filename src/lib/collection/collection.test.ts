@@ -303,11 +303,36 @@ describe("recording results", () => {
   const after = (r: Request, only: Material | null, n: number, result: "normal" | "super") => recordRun(r, runOf(r, only), n, result);
   const r = ask("SR", 7, 1200, 15, kits(300, 70, 40));
 
-  it("by plan takes the plan's kit at each step", () => {
-    const mixed = ask("SR", 5, 0, 15, OWNER), run = runOf(mixed, null);
-    expect(plan(mixed).run).toEqual(run);                     // the worker's own copy
-    expect(run.map((s) => s.kit).join(" ")).toBe("SR SR SR SR R R R R R");
-    expect(after(mixed, null, 5, "normal")).toEqual({ start: { level: 5, exp: 2200 }, kits: kits(414, 396, 293) });
+  it("by plan is the kit to use now alone, as many times as it says", () => {
+    // the game's repeats are all with one kit: SSR then SR here would be two runs
+    const eight = ask("SR", 8, 0, 15, kits(374, 296, 283)), p = plan(eight);
+    expect([p.kit, kitsNow(p.run)]).toEqual(["SSR", 10]);
+    expect(p.run).toEqual([{ kit: "SSR", to: { level: 8, exp: 1000 } }]);
+    const next = after(eight, null, 1, "normal")!;
+    expect(next).toEqual({ start: { level: 8, exp: 1000 }, kits: kits(374, 296, 273) });
+    expect(after(eight, null, 2, "normal")).toBeNull();
+    expect(plan({ ...eight, ...next }).run).toEqual([{ kit: "SR", to: { level: 8, exp: 1500 } }, { kit: "SR", to: { level: 8, exp: 2000 } }]);
+
+    const five = ask("SR", 5, 0, 15, OWNER);
+    expect(plan(five).run.map((s) => s.kit)).toEqual(["SR", "SR", "SR", "SR"]);
+    expect(after(five, null, 4, "normal")).toEqual({ start: { level: 5, exp: 2000 }, kits: kits(424, 396, 293) });
+    expect(after(five, null, 3, "super")).toEqual({ start: { level: 10, exp: 0 }, kits: kits(424, 406, 293) });
+    expect(after(five, null, 5, "normal")).toBeNull();
+  });
+  it("every record by plan takes one kit, the one to use now", () => {
+    const stocks = [OWNER, kits(374, 296, 283), kits(200, 10, 10), kits(0, 15, 29)];
+    for (const item of ITEMS) stocks.forEach((k, j) => {
+      for (let level = j % 2; level < MAX_LEVEL; level += 2) {
+        const exp = ((j * 3 + level) * 200) % RULES[item].exp_per_level, ahead = TARGETS.filter((x) => x > level);
+        const at = ask(item, level, exp, ahead[(j + level) % ahead.length], k), run = runOf(at, null), { kit, run: shown } = plan(at);
+        expect(shown).toEqual(run);                           // the worker's own copy
+        expect(run.length).toBeGreaterThan(0);
+        expect(run).toEqual(runOf(at, kit).slice(0, run.length));
+        for (const result of ["normal", "super"] as const) run.forEach((_, i) => {
+          expect(after(at, null, i + 1, result)!.kits).toEqual({ ...k, [kit!]: k[kit!] - 10 * (i + 1) });
+        });
+      }
+    });
   });
   it("the owner's example: 15 R kits all normal, or a super success on the 7th", () => {
     const many = ask("SR", 5, 0, 15, kits(500, 300, 100));
@@ -341,7 +366,6 @@ describe("recording results", () => {
     const many = ask("SR", 5, 0, 15, kits(424, 436, 293));
     expect(MATERIALS.map((m) => runOf(many, m).length)).toEqual([15, 6, 3]);  // the game's own limits
     expect(MATERIALS.map((m) => runOf({ ...many, item: "R" }, m).length)).toEqual([5, 2, 1]);
-    expect(runOf(r, null).at(-1)!.to).toEqual({ level: 8, exp: 0 });
     expect(runOf(r, "SSR").at(-1)!.to).toEqual({ level: 8, exp: 0 });
     expect(runOf(ask("SR", 7, 1200, 15, kits(0, 20, 0)), "SR").at(-1)!.to).toEqual({ level: 7, exp: 2200 });
     expect([0, 1.5, 3].map((n) => after(r, "SSR", n, "normal"))).toEqual([null, null, null]);
@@ -351,10 +375,9 @@ describe("recording results", () => {
       expect(runOf(ask("SR", 5, 0, 15, kits(9, 9, 9)), only)).toEqual([]);
     }
   });
-  it("by plan goes on with the next best kit when the plan's runs out", () => {
-    const run = runOf(ask("SR", 11, 0, 15, kits(200, 10, 10)), null);
-    expect(run.slice(0, 3).map((s) => s.kit)).toEqual(["SSR", "SR", "R"]);
-    expect(run.at(-1)!.to.level).toBe(12);
-    expect(kitsNow(run)).toBe(10);
+  it("by plan stops when its kit runs out, and the next record has the next best", () => {
+    const at = ask("SR", 11, 0, 15, kits(200, 10, 10)), run = runOf(at, null);
+    expect(run.map((s) => s.kit)).toEqual(["SSR"]);
+    expect(plan({ ...at, ...after(at, null, 1, "normal")! }).kit).toBe("SR");
   });
 });

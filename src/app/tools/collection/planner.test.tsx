@@ -100,6 +100,31 @@ it("marks just the planned kit and records a batch of the chosen kit", () => {
   expect(formStore.get().at.SR).toMatchObject({ level: "5", exp: "0" });
 });
 
+it("by plan records the kit to use now alone, up to the number it says", () => {
+  const destinations = () => {
+    act(() => { host.querySelector('[role="combobox"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])')];
+    const names = options.map((o) => o.textContent);
+    act(() => options[0].click());
+    return names;
+  };
+  open({ at: at("8", "0"), kits: { R: "374", SR: "296", SSR: "283" } });
+  expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
+  expect(destinations()).toEqual(["Lv. 8 · 1000 EXP"]);
+  enterTimes("2");
+  expect(button("All normal").disabled).toBe(true);
+  expect(button("Super on #1").disabled).toBe(true);
+  enterTimes("1");
+  click("All normal");
+  expect(formStore.get().kits).toEqual({ R: "374", SR: "296", SSR: "273" });
+  expect(formStore.get().at.SR).toMatchObject({ level: "8", exp: "1000" });
+  expect(shown("use-now")).toBe("SR Maintenance Kit ×\u00a020");
+  expect(destinations()).toEqual(["Lv. 8 · 1500 EXP", "Lv. 8 · 2000 EXP"]);
+  click("Undo");
+  expect(formStore.get().kits).toEqual({ R: "374", SR: "296", SSR: "283" });
+  expect(shown("use-now")).toBe("SSR Maintenance Kit ×\u00a010");
+});
+
 it("links the destination to the batch size and undoes all deductions", () => {
   open({ at: at("5", "0"), kits: { R: "300", SR: "200", SSR: "0" } });
   const select = host.querySelector<HTMLElement>('[role="combobox"]')!;

@@ -119,7 +119,7 @@ export interface Plan {
   kit: Material | null;
   /** The kits at the item's exact EXP, `main` being `kit`; null when there is nothing to plan. */
   now: Row | null;
-  /** The upgrades ahead by the plan, at today's prices: `runOf(request, null)`, already worked out. */
+  /** The upgrades to do now, all with `kit`: `runOf(request, null)`, already worked out. */
   run: Step[];
   /** Kits this item takes on average, start to target, by the plan (`playOut`). */
   kitsForThis: Amounts;
@@ -130,11 +130,8 @@ export interface Plan {
 /** One upgrade that isn't a super success: the kit it takes, and where the item is after it. */
 export interface Step { kit: Material; to: State }
 
-/** The kits to use now: those of the run's first upgrades, up to where the plan changes kits or the phase ends. */
-export function kitsNow(run: Step[]): number {
-  const change = run.findIndex((s) => s.kit !== run[0].kit);
-  return (change < 0 ? run.length : change) * KITS_PER_USE;
-}
+/** The kits a run takes, all of one kind. */
+export const kitsNow = (run: Step[]): number => run.length * KITS_PER_USE;
 
 const NONE: Amounts = { R: 0, SR: 0, SSR: 0 };
 
@@ -240,16 +237,16 @@ class Choice {
 const planned = (choice: Choice) => (i: number, left: Amounts) => choice.best(i, (m) => left[m] > 0);
 
 /**
- * The upgrades from here if none is a super success, up to the next phase or until `pick`'s kit has run
- * out. The game ends a run of upgrades there too: "Reaching the next phase or completing all reps will
- * end maintenance".
+ * The upgrades from here if none is a super success, all with the first kit `pick` takes, as the game's
+ * repeats are: up to where `pick` changes kits, the next phase, or the last of that kit. The game ends a
+ * run at a phase too: "Reaching the next phase or completing all reps will end maintenance".
  */
 function walk({ item, start, target, kits }: Request, pick: (state: number, left: Amounts) => Material | null): Step[] {
   if (start.level >= target) return [];
   const { normalTransition } = transitions(RULES[item]), left = usesOf(kits), out: Step[] = [];
   for (let at = start; at.level === start.level;) {
     const kit = pick(oracles[item].index(at), left);
-    if (!kit || !left[kit]) break;
+    if (!kit || !left[kit] || (out.length && kit !== out[0].kit)) break;
     left[kit]--;
     at = normalTransition(at, kit, target) ?? { level: target, exp: 0 };
     out.push({ kit, to: at });
@@ -258,8 +255,8 @@ function walk({ item, start, target, kits }: Request, pick: (state: number, left
 }
 
 /**
- * The upgrades from here to the next phase if none is a super success: by the plan (`only` null),
- * or with one kit. It stops when the kits run out. `Plan.run` has the plan's one already, from the worker.
+ * One run of upgrades from here (`walk`): with the kit to use now for as long as it is the one (`only`
+ * null), or with the kit the player chose. `Plan.run` has the first already, from the worker.
  */
 export function runOf(request: Request, only: Material | null): Step[] {
   if (only) return walk(request, () => only);
@@ -351,12 +348,12 @@ export function exactScores({ item, target, kits }: Request): Scores[] {
 export function recordRun({ item, start, target, kits }: Request, steps: Step[], n: number, result: "normal" | "super"):
   Pick<Request, "start" | "kits"> | null {
   if (!Number.isInteger(n) || n < 1 || n > steps.length) return null;
-  const taken = steps.slice(0, n);
+  const { kit } = steps[0];                                // a run is with one kit
   // a run stays in one phase, so a super success leads to the same milestone from anywhere in it
   const next = transitions(RULES[item]).successTransition(start, target) ?? { level: target, exp: 0 };
   return {
-    start: result === "super" ? next : taken[n - 1].to,
-    kits: amounts((m) => kits[m] - KITS_PER_USE * taken.filter((s) => s.kit === m).length),
+    start: result === "super" ? next : steps[n - 1].to,
+    kits: { ...kits, [kit]: kits[kit] - KITS_PER_USE * n },
   };
 }
 
