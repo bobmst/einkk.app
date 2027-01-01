@@ -228,6 +228,63 @@ describe("the chance to finish this one", () => {
     expect(plan(ask("SR", 11, 0, 15, kits(3000, 0, 10))).chance).toBe(1);
   });
 
+  it.each<[string, Item, number, number, Target, Request["kits"], boolean, number]>([
+    // never: fewer upgrades than milestones ahead. One more, and luck alone can do it
+    ["two upgrades, three milestones", "SR", 0, 0, 15, kits(20, 0, 0), true, 0],
+    ["three super successes, 0.00095%", "SR", 0, 0, 15, kits(30, 0, 0), false, 0],
+    ["one upgrade, two milestones", "SR", 0, 0, 10, kits(0, 10, 9), true, 0],
+    ["one upgrade, one milestone", "SR", 0, 0, 5, kits(10, 0, 0), false, 0.036],
+    ["an R item, one short", "R", 0, 0, 15, kits(10, 10, 9), true, 0],
+    ["an R item, 0.4%", "R", 0, 0, 15, kits(30, 0, 0), false, 0.004],
+    // always: with R kits alone a level is 15 normal upgrades (an R item's 5), so 225 (75) can't fail and 224 (74) can
+    ["225 R kits' upgrades", "SR", 0, 0, 15, kits(2250, 0, 0), true, 1],
+    ["224", "SR", 0, 0, 15, kits(2240, 0, 0), false, 1],
+    ["to 10: 150", "SR", 0, 0, 10, kits(1500, 0, 0), true, 1],
+    ["to 10: 149", "SR", 0, 0, 10, kits(1490, 0, 0), false, 1],
+    ["to 5, an R item: 25", "R", 0, 0, 5, kits(250, 0, 0), true, 1],
+    ["to 5, an R item: 24", "R", 0, 0, 5, kits(240, 0, 0), false, 1],
+    ["an R item's SSR kits always succeed", "R", 0, 0, 15, kits(0, 0, 30), true, 1],
+    // the site owner's stock, and smaller ones where every simulated run finishes but bad luck can still empty them
+    ["the owner's", "SR", 5, 0, 15, OWNER, true, 1],
+    ["the owner's, from the start", "SR", 0, 0, 15, OWNER, true, 1],
+    ["about half of it", "SR", 5, 0, 15, kits(200, 200, 100), false, 1],
+    ["nothing to do", "SR", 15, 0, 15, kits(0, 0, 0), true, 1],
+    ["no kits", "SR", 5, 0, 15, kits(9, 9, 9), true, 0],
+  ])("is certain only when no luck can change it: %s", (_, item, level, exp, target, k, certain, chance) => {
+    const p = plan(ask(item, level, exp, target, k));
+    expect(p.certain).toBe(certain);
+    if (certain) expect(p.chance).toBe(chance);
+    else expect(Math.abs(p.chance - chance)).toBeLessThan(0.015);
+  });
+
+  it("is certain exactly when a plain search of every result says so", () => {
+    for (const r of [
+      ask("SR", 11, 0, 15, kits(0, 110, 50)), ask("SR", 11, 0, 15, kits(60, 120, 70)), ask("SR", 7, 1200, 10, kits(150, 30, 20)),
+      ask("SR", 7, 1200, 10, kits(150, 40, 40)), ask("SR", 2, 1300, 5, kits(20, 70, 30)), ask("SR", 2, 1300, 5, kits(20, 50, 10)),
+      ask("R", 1, 200, 15, kits(0, 192, 0)), ask("R", 3, 400, 10, kits(60, 40, 20)), ask("R", 3, 400, 10, kits(30, 30, 0)), ask("R", 6, 0, 10, kits(0, 10, 0)),
+    ]) {
+      const { milestones, materials, exp_per_level } = RULES[r.item], price = pricesOf(r.kits), scores = exactScores(r), per = exp_per_level / 100;
+      const seen = new Map<string, [boolean, boolean]>();
+      const search = (at: number, left: number[]): [always: boolean, ever: boolean] => {
+        if (at >= r.target * per) return [true, true];
+        if (left.every((n) => !n)) return [false, false];
+        const key = `${at} ${left}`, known = seen.get(key), level = Math.floor(at / per);
+        if (known) return known;
+        const waste = (k: number) => (1 - scores[at][MATERIALS[k]]) * price[k];
+        const kit = [0, 1, 2].filter((k) => left[k]).reduce((a, b) => (waste(b) < waste(a) - 1e-7 ? b : a));
+        const rest = left.map((n, k) => n - Number(k === kit)), { exp_per_action: exp, success_rates: rates } = materials[MATERIALS[kit]];
+        const good = search(milestones.find((m) => m > level)! * per, rest);
+        const bad = rates[level] < 1 ? search(Math.min(at + exp / 100, (level + 1) * per), rest) : good;
+        const both: [boolean, boolean] = [good[0] && bad[0], good[1] || bad[1]];
+        seen.set(key, both);
+        return both;
+      };
+      const [always, ever] = search(r.start.level * per + r.start.exp / 100, MATERIALS.map((m) => Math.floor(r.kits[m] / 10)));
+      const { chance, certain } = plan(r);
+      expect([certain && chance === 1, certain && chance === 0]).toEqual([always, !ever]);
+    }
+  });
+
   it("rises with the stock", () => {
     const at = (k: number) => plan(ask("SR", 0, 0, 15, kits(300 * k, 70 * k, 40 * k))).chance;
     expect(at(0.5)).toBeLessThan(at(1));

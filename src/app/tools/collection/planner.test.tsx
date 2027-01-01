@@ -157,6 +157,20 @@ it("shows the chart as marks or percentages, and remembers which", () => {
   expect(host.querySelector("details")).toBeNull();
 });
 
+it.each(["en", "ja", "ko", "zhs", "zht", "es"] as const)("in %s, shows a certain chance only when it is certain", (lang) => {
+  langStore.set(lang);
+  open({});
+  const chance = (R: string, SR = "0", SSR = "0", level = "0") => {
+    act(() => formStore.set({ ...DEFAULT_FORM, at: at(level, "0"), kits: { R, SR, SSR } }));
+    return shown("chance");
+  };
+  expect(chance("20")).toBe("0%");
+  expect(chance("30")).toBe("<1%");
+  expect(chance("200", "200", "100", "5")).toBe(">99%");
+  expect(chance("424", "436", "293", "5")).toBe("100%");
+  expect(chance("250", "70", "40", "5")).toMatch(/\d\d ?%$/);
+});
+
 it("without a usable stock it still shows the chart, and nothing to record", () => {
   open({});
   expect(shown("use-now")).toBe("Enter your kits");

@@ -123,8 +123,10 @@ export interface Plan {
   run: Step[];
   /** Kits this item takes on average, start to target, by the plan (`playOut`). */
   kitsForThis: Amounts;
-  /** Chance that this stock finishes one item, 0 to 1 (about: see `playOut`). */
+  /** Chance that this stock finishes one item, 0 to 1 (about, unless `certain`: see `playOut`). */
   chance: number;
+  /** The chance is exactly 0 or 1: no luck can finish the item, or none can stop it. */
+  certain: boolean;
 }
 
 /** One upgrade that isn't a super success: the kit it takes, and where the item is after it. */
@@ -153,7 +155,7 @@ export function work(request: Request): Work {
   if (start.level >= target || !hasUse(kits)) {
     const done = start.level >= target;
     return {
-      plan: { state: done ? "done" : "no-kits", count: 0, kit: null, now: null, run: [], kitsForThis: { ...NONE }, chance: done ? 1 : 0 },
+      plan: { state: done ? "done" : "no-kits", count: 0, kit: null, now: null, run: [], kitsForThis: { ...NONE }, chance: done ? 1 : 0, certain: true },
       table: cells,
     };
   }
@@ -283,9 +285,9 @@ function random(seed: number) {
  * when no kit has 10 left; the average then counts what the rest of the way would take by the plan, so it says
  * what the item needs, also when the stock is short. The average is the exact one for a stock that never runs
  * out, corrected by the runs that did. With 4,000 runs the chance's standard error is at most 0.8 of a
- * percentage point.
+ * percentage point. All or none of the runs finishing proves nothing by itself: `certain` is worked out apart.
  */
-function playOut({ item, start, kits }: Request, choice: Choice): Pick<Plan, "chance" | "kitsForThis"> {
+function playOut({ item, start, kits }: Request, choice: Choice): Pick<Plan, "chance" | "certain" | "kitsForThis"> {
   const { end, usage, normal, jump, rate } = choice, first = oracles[item].index(start);
   const uses = usesOf(kits), stock = MATERIALS.map((m) => uses[m]);
   // the kit to use in every state, by the kits that are left (one bit each)
@@ -316,7 +318,48 @@ function playOut({ item, start, kits }: Request, choice: Choice): Pick<Plan, "ch
   }
   // the correction is from a sample: no kit below 0, nor above the stock when every run got by with it
   const most = (k: number) => (done === RUNS ? stock[k] : Infinity);
-  return { chance: done / RUNS, kitsForThis: amounts((_, k) => Math.min(most(k), Math.max(0, usage[k][first] + extra[k] / RUNS)) * KITS_PER_USE) };
+  const certain = done === 0 ? cannotFinish(first, stock, choice) : done === RUNS && cannotFail(first, stock, choice, pickWith);
+  return { chance: done / RUNS, certain, kitsForThis: amounts((_, k) => Math.min(most(k), Math.max(0, usage[k][first] + extra[k] / RUNS)) * KITS_PER_USE) };
+}
+
+/**
+ * Whether the stock is too small even if every upgrade is a super success. Any kit can have one in any phase,
+ * and it leads to the next milestone, which no normal result goes past: so no way takes fewer upgrades.
+ */
+function cannotFinish(first: number, stock: number[], { end, jump }: Choice): boolean {
+  let needed = 0;
+  for (let at = first; at < end; at = jump[at]) needed++;
+  return stock.reduce((a, b) => a + b, 0) < needed;
+}
+
+/**
+ * Whether the item is finished whatever the results, using the kit `pickWith` says each time. It tries every
+ * order of results, as "all normal" isn't always the worst one: a super success can lead to where the plan
+ * uses a scarcer kit. Between two milestones the normal results are one line of upgrades, and each super
+ * success leaves it for the next milestone, so only the kits left at the milestones have to be kept apart:
+ * a few thousand cases at most.
+ */
+function cannotFail(first: number, stock: number[], { end, normal, jump, rate }: Choice, pickWith: (left: number[]) => Uint8Array | null): boolean {
+  const seen = new Set<number>(), open: [number, number[]][] = [[first, [...stock]]];
+  const reach = (at: number, left: number[]) => {
+    // no way takes as many as 256 upgrades with one kit: 15 phases of 15 at most
+    const key = left.reduce((k, n, m) => k * 256 + stock[m] - n, at);
+    if (at < end && !seen.has(key)) { seen.add(key); open.push([at, [...left]]); }
+  };
+  for (let next = open.pop(); next; next = open.pop()) {
+    const [from, left] = next, milestone = jump[from];
+    for (let at = from; ;) {
+      const pick = pickWith(left);
+      if (!pick) return false;
+      const kit = pick[at];
+      left[kit]--;
+      reach(milestone, left);
+      if (rate[kit][at] >= 1) break;
+      at = normal[kit][at];
+      if (at >= milestone) break;                          // the same place with the same kits left
+    }
+  }
+  return true;
 }
 
 export interface Cell extends Row {

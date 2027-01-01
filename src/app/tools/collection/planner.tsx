@@ -178,6 +178,8 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
   // nothing entered yet is no answer; kits that are too few for one upgrade are a real 0
   const numbers = request && (plan.state !== "no-kits" || anyKits) ? plan : null;
   const pct = numbers && Math.round(numbers.chance * 100);
+  // 0% and 100% are for what is certain: an estimate never says them
+  const chance = pct === null ? "—" : pct > 0 && pct < 100 ? c.about(pct) : numbers?.certain ? `${pct}%` : pct ? ">99%" : "<1%";
 
   return (
     <>
@@ -237,7 +239,7 @@ export default function CollectionPlanner({ first, initialTimes = 1 }: { first: 
                 <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
                   {[
                     [c.count(at.target), ok ? c.items(n(plan.count, 1)) : numbers && plan.state === "no-kits" ? c.items(n(0)) : "—"],
-                    [c.chance, pct === null ? "—" : pct === 100 || pct === 0 ? `${pct}%` : c.about(pct)],
+                    [c.chance, chance],
                   ].map(([label, value], i) => (
                     <Stack key={i} sx={{ justifyContent: "space-between",
                       ...(i ? { pl: { xs: 2, md: 3 }, borderLeft: 1, borderColor: "divider" } : { pr: 1.5 }) }}>
