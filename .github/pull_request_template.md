@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One or two sentences. Link the issue: "Closes #123" when this finishes it, "Part of #123" when it doesn't. An internal ticket goes in full, number only: "Closes bobmst/solo_raid_predict#123". The PR-links workflow lists every PR on its ticket. -->
+<!-- One or two sentences. Link the issue: "Closes #n" when this finishes it, "Part of #n" when it doesn't. An internal ticket goes in full, number only: "Closes bobmst/solo_raid_predict#n". The PR-links workflow lists every PR on its ticket. -->
 
 ## How it was checked
 

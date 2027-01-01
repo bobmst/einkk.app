@@ -8,11 +8,14 @@ Internal tickets live in the private solo_raid_predict, for website work too.
   description naming its own repo or solo_raid_predict; else the number in its branch
   (`<who>/<release>/US<n>/...` or `DE<n>`), else the first such `#n`, both in its own repo.
   A branch number the description also gives as a short `Closes #n` stays the PR's own ticket.
+  HTML comments in the description, such as the PR template's hints, don't count.
 - On the PR: `Ticket: #n` goes on top of the description when it doesn't mention #n.
 - On the ticket: one marked comment lists every PR for it, with its state, kept up to date.
 - A solo_raid_predict ticket lists the PRs of both repos; if either can't be read, nothing is
   written. So einkk.app's workflow, which can't read solo_raid_predict, does nothing for a PR
   with a private ticket: run this locally for it.
+- Only comments by the workflow's bot or the repo's owner are taken for this script's own: anyone
+  can write the marker on the public site, and what they wrote is never edited or deleted.
 - A PR with no ticket gets one reminder comment. Nothing here ever fails a build.
 
 Whether the ticket closes stays with the description: `Closes #n` when the PR finishes it,
@@ -39,6 +42,9 @@ TRACKER = "bobmst/solo_raid_predict"    # private: every internal ticket
 SITE = "bobmst/einkk.app"               # public
 MARKER = "<!-- pr-links -->"
 NO_TICKET = "<!-- pr-links:no-ticket -->"
+WORKFLOW_BOT = "github-actions[bot]"    # who posts with the workflow's `GITHUB_TOKEN`
+# `<!-->` and `<!--->` are whole comments on GitHub; one never closed hides the rest
+HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?(?:-->|\Z))", re.DOTALL)
 BRANCH_TICKET = re.compile(r"(?:^|/)(?:US|DE)(\d+)(?:/|$)")
 KEYWORD = r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of|refs?)\s*:?\s+"
 BODY_TICKET = re.compile(KEYWORD + r"#(\d+)\b")
@@ -50,20 +56,25 @@ class Ticket(NamedTuple):
     number: int
 
 
+def visible(body: str | None) -> str:
+    """The description without its HTML comments."""
+    return HTML_COMMENT.sub(" ", body or "")
+
+
 def ticket_number(branch: str, body: str | None) -> int | None:
     """The ticket a PR belongs to: the branch's US<n>/DE<n>, else the description's first
     closing or `Part of` / `Refs` reference."""
     m = BRANCH_TICKET.search(branch or "")
     if m:
         return int(m.group(1))
-    m = BODY_TICKET.search(body or "")
+    m = BODY_TICKET.search(visible(body))
     return int(m.group(1)) if m else None
 
 
 def find_ticket(pr: dict, repo: str) -> Ticket | None:
     """The ticket of a PR in `repo`. A full reference to a third repo is ignored, and so is one
     from the tracker to the site: a private PR must never be listed on a public issue."""
-    body = pr.get("body") or ""
+    body = visible(pr.get("body"))
     n = ticket_number(pr["head"]["ref"], body)
     if BRANCH_TICKET.search(pr["head"]["ref"]) and str(n) in BODY_TICKET.findall(body):
         return Ticket(repo, n)      # `Closes #80` on a US80 branch: the number is this repo's own
@@ -75,7 +86,7 @@ def find_ticket(pr: dict, repo: str) -> Ticket | None:
 
 
 def mentions(body: str | None, n: int) -> bool:
-    return re.search(rf"#{n}(?!\d)", body or "") is not None
+    return re.search(rf"#{n}(?!\d)", visible(body)) is not None
 
 
 def state_of(pr: dict) -> str:
@@ -152,6 +163,14 @@ class Linker:
         return [p for p in self.prs(repo) if find_ticket(p, repo) == t
                 and (repo == t.repo or (p["head"].get("repo") or {}).get("full_name") == repo)]
 
+    def own_comments(self, repo: str, n: int, marker: str) -> list[dict]:
+        """This script's comments on an issue or PR: they start with the marker, and the workflow's
+        bot or the repo's owner (who runs it by hand) wrote them."""
+        ours = {WORKFLOW_BOT, repo.split("/")[0].lower()}
+        return [c for c in self.repos[repo].pages(f"issues/{n}/comments?per_page=100")
+                if (c.get("body") or "").startswith(marker)
+                and ((c.get("user") or {}).get("login") or "").lower() in ours]
+
     def sync_ticket(self, t: Ticket) -> bool:
         """Write the ticket's PR list; True when the comment changed. Every repo is read before
         anything is written, so a failed read leaves the old list as it was."""
@@ -161,8 +180,7 @@ class Linker:
             return False
         body = render(mine, elsewhere)
         gh, n = self.repos[t.repo], t.number
-        lists = [c for c in gh.pages(f"issues/{n}/comments?per_page=100")
-                 if (c.get("body") or "").startswith(MARKER)]
+        lists = self.own_comments(t.repo, n, MARKER)
         # two runs at once can both find no list and both post one: keep the first, drop the rest
         for extra in lists[1:]:
             gh.send("DELETE", f"issues/comments/{extra['id']}", None)
@@ -181,14 +199,12 @@ class Linker:
         if t is not None and t.repo != self.gh.repo:
             return t if self.is_issue(t) else None
         if t is None or not self.is_issue(t):
-            if remind and pr.get("state") == "open":
-                comments = self.gh.pages(f"issues/{pr['number']}/comments?per_page=100")
-                if not any(NO_TICKET in (c.get("body") or "") for c in comments):
-                    ref = f"{TRACKER}#n" if self.gh.repo == SITE else "#n"
-                    self.gh.send("POST", f"issues/{pr['number']}/comments", {"body": (
-                        f"{NO_TICKET}\nNo ticket found for this PR: the branch has no `US<n>` / `DE<n>` "
-                        f"and the description mentions no `#n`. Add `Closes {ref}` (it finishes the "
-                        f"ticket) or `Part of {ref}` to the description.")})
+            if remind and pr.get("state") == "open" and not self.own_comments(self.gh.repo, pr["number"], NO_TICKET):
+                ref = f"{TRACKER}#n" if self.gh.repo == SITE else "#n"
+                self.gh.send("POST", f"issues/{pr['number']}/comments", {"body": (
+                    f"{NO_TICKET}\nNo ticket found for this PR: the branch has no `US<n>` / `DE<n>` "
+                    f"and the description mentions no `#n`. Add `Closes {ref}` (it finishes the "
+                    f"ticket) or `Part of {ref}` to the description.")})
             return None
         n = t.number
         if not mentions(pr.get("body"), n):
