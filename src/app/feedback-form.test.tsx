@@ -18,12 +18,12 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const realFetch = window.fetch;
 
-async function openForm(h: typeof health | null = health) {
+async function openForm(h: typeof health | null = health, page = details) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(FeedbackForm, { open: true, onClose: () => {}, health: h, details, t }));
+    root!.render(createElement(FeedbackForm, { open: true, onClose: () => {}, health: h, details: page, t }));
   });
   await act(async () => { await Promise.resolve(); });      // the Turnstile loader's promise
 }
@@ -60,6 +60,7 @@ afterEach(() => {
 describe("the feedback dialog (#133)", () => {
   it("counts characters, not UTF-16 units, and flags text over the limit", async () => {
     await openForm();
+    expect(q('[role="dialog"] a')).toBeNull();
     expect(q('[data-testid="feedback-count"]')!.textContent).toBe(`0 / ${FEEDBACK_MAX_CHARS}`);
     await type("😀数é");
     expect(q('[data-testid="feedback-count"]')!.textContent).toBe(`3 / ${FEEDBACK_MAX_CHARS}`);
@@ -115,12 +116,41 @@ describe("the feedback dialog (#133)", () => {
     expect(JSON.parse(localStorage.getItem(FEEDBACK_DRAFT)!).text).toBe("Something");
   });
 
-  it("shows the page details it sends, and only a GitHub link when intake is off", async () => {
+  it("shows raid details and has no external link when intake is off", async () => {
     expect(detailsLine(details, t)).toBe("S44 · KR · English · revision 12 · Live");
     expect(detailsLine({ ...details, season: null, revision: null, state: null }, t)).toBe("KR · English");
     await openForm({ ok: true, intake: false, turnstile_site_key: "" });
     expect(document.body.textContent).toContain(t.feedbackUnavailable);
     expect(q("textarea")).toBeNull();
-    expect(q<HTMLAnchorElement>('a[href*="github.com"]')).not.toBeNull();
+    expect(q('[role="dialog"] a')).toBeNull();
+  });
+
+  it("includes the visible collection line and newline in the limit and request, leaving the raid draft alone", async () => {
+    const collectionLine = "[collection] SR item 5/0 -> 15, kits 424/436/293";
+    const raidDraft = JSON.stringify({ types: ["idea"], text: "raid draft" });
+    localStorage.setItem(FEEDBACK_DRAFT, raidDraft);
+    const fetch = vi.fn(async () => Response.json({ id: "ok" }, { status: 201 }));
+    window.fetch = fetch as unknown as typeof window.fetch;
+    await openForm(health, { ...details, collectionLine, season: null, revision: null, state: null });
+    expect(textarea().value).toBe("");
+    expect(q('[data-type="idea"]')!.getAttribute("aria-pressed")).toBe("false");
+    expect(sendButton().disabled).toBe(true);
+    expect(q('[data-testid="feedback-details"]')!.textContent).toBe(collectionLine);
+    const max = "数".repeat(FEEDBACK_MAX_CHARS - collectionLine.length - 2) + "😀";
+    await type(max + "x");
+    expect(q('[data-testid="feedback-count"]')!.textContent).toBe("1501 / 1500");
+    expect(sendButton().disabled).toBe(true);
+    await type(max);
+    expect(q('[data-testid="feedback-count"]')!.textContent).toBe("1500 / 1500");
+    expect(JSON.parse(localStorage.getItem(FEEDBACK_DRAFT + ".collection")!).text).toBe(max);
+    expect(sendButton().disabled).toBe(false);
+    await act(async () => { sendButton().click(); });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      types: [], text: collectionLine + "\n" + max, season: null, server: "kr", lang: "en",
+      revision: null, state: null, turnstile_token: "tok",
+    });
+    expect(localStorage.getItem(FEEDBACK_DRAFT + ".collection")).toBeNull();
+    expect(localStorage.getItem(FEEDBACK_DRAFT)).toBe(raidDraft);
   });
 });

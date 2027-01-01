@@ -3,7 +3,8 @@
 // enikk.app's terms (server codes, "Weakness", "Damage") and Japanese follows
 // ikken-border.jp's (第n回, 開催予定, スコア, TOP n%, Day n), the two sites
 // players already read. Korean follows 솔레 금서고's (딜량, 등수, 상위 n%, 커트라인);
-// docs/glossary-ja-ko.md has every term and its source. Damage reaches the
+// docs/glossary-ja-ko.md has every term and its source. The collection page's own
+// text is in collection/text.ts, so the home page doesn't carry it. Damage reaches the
 // page in 0.1B (1e8): 億 / 억 / 亿 read it as is; English and Spanish show
 // billions with one more decimal, so all keep the same five digits.
 import type { Element, Season, Server } from "./outbox";
@@ -25,6 +26,8 @@ const esTier = tierName((p) => `top ${p} %`);
 export const LANG_NAMES: Record<Lang, string> = {
   en: "English", ja: "日本語", ko: "한국어", zhs: "简体中文", zht: "繁體中文", es: "Español",
 };
+/** The page's own `lang` attribute. */
+export const HTML_LANG: Record<Lang, string> = { en: "en", ja: "ja", ko: "ko", zhs: "zh-Hans", zht: "zh-Hant", es: "es" };
 export const LOCALES: Record<Lang, string> = {
   en: "en-US", ja: "ja-JP", ko: "ko-KR", zhs: "zh-CN", zht: "zh-TW", es: "es",
 };
@@ -51,7 +54,11 @@ const ELEMENTS: Record<Lang, Record<Element, string>> = {
 };
 
 const en = {
+  siteName: "einkk.app",                                   // in every language: the others take it from here
+  navigation: "Navigation",
   tagline: "NIKKE Solo Raid border forecasts",
+  navRaid: "Raid forecast",
+  navCollection: "Collection",
   rehearsal: "Rehearsal: a mock season, not a real forecast",
   pageOutdated: "This page is out of date: the site has moved on. Reload to see the latest.",
   sectionFailed: "This part couldn't be shown.",
@@ -201,7 +208,7 @@ const en = {
   feedbackSend: "Send",
   feedbackSent: "Received, thank you",
   feedbackClose: "Close",
-  feedbackGithub: "Have a GitHub account? Open an issue there",
+  support: "Support on Ko-fi",
   feedbackUnavailable: "Feedback can't be sent right now.",
   feedbackErrors: { invalid_feedback: "Some of it couldn't be read. Check the text and try again.", rate_limited: "Too much feedback from this connection. Try again in an hour." } as Record<string, string>,
   notice: "Unofficial fan site, not affiliated with SHIFT UP or Level Infinite. Reports and damage checks are stored anonymously, with only server, rank, damage and time; no personal information is recorded. Feedback is stored with its text as written and the page details the form shows.",
@@ -212,7 +219,10 @@ export type Text = typeof en;
 
 const ja: Text = {
   ...en,
+  navigation: "メニュー",
   tagline: "NIKKE ソロレイド ボーダー予測",
+  navRaid: "レイド予測",
+  navCollection: "コレクション強化",
   rehearsal: "リハーサル：模擬シーズンで、実際の予測ではありません",
   pageOutdated: "このページは古くなっています。最新の内容を見るには再読み込みしてください。",
   sectionFailed: "この部分を表示できませんでした。",
@@ -361,7 +371,7 @@ const ja: Text = {
   feedbackSend: "送信",
   feedbackSent: "受け付けました。ありがとうございます",
   feedbackClose: "閉じる",
-  feedbackGithub: "GitHub アカウントをお持ちの方は Issue からも送れます",
+  support: "Ko-fi で支援",
   feedbackUnavailable: "現在はフィードバックを送信できません。",
   feedbackErrors: { invalid_feedback: "内容を読み取れませんでした。本文を確認してもう一度お試しください。", rate_limited: "この接続からの送信が多すぎます。1 時間後にもう一度お試しください。" } as Record<string, string>,
   notice: "非公式のファンサイトです。SHIFT UP・Level Infinite とは関係ありません。データ提供とスコア確認は、サーバー・順位・スコア・時刻のみを匿名で保存し、個人情報は一切記録しません。フィードバックは、本文とフォームに表示されるページ情報を保存します。",
@@ -371,7 +381,10 @@ const ja: Text = {
 
 const ko: Text = {
   ...en,
+  navigation: "메뉴",
   tagline: "NIKKE 솔로 레이드 커트라인 예측",
+  navRaid: "레이드 예측",
+  navCollection: "소장품 강화",
   rehearsal: "리허설: 모의 시즌이며 실제 예측이 아닙니다",
   pageOutdated: "이 페이지는 오래된 버전입니다. 최신 내용을 보려면 새로고침하세요.",
   sectionFailed: "이 부분을 표시하지 못했습니다.",
@@ -520,7 +533,7 @@ const ko: Text = {
   feedbackSend: "보내기",
   feedbackSent: "접수되었습니다. 감사합니다",
   feedbackClose: "닫기",
-  feedbackGithub: "GitHub 계정이 있다면 이슈로도 남길 수 있습니다",
+  support: "Ko-fi로 후원",
   feedbackUnavailable: "지금은 피드백을 보낼 수 없습니다.",
   feedbackErrors: { invalid_feedback: "내용을 읽을 수 없었습니다. 본문을 확인하고 다시 시도해 주세요.", rate_limited: "이 연결에서 너무 많이 보냈습니다. 1시간 후에 다시 시도해 주세요." } as Record<string, string>,
   notice: "비공식 팬 사이트이며 SHIFT UP·Level Infinite와 관련이 없습니다. 제보와 딜량 조회는 서버·순위·딜량·시각만 익명으로 저장하며, 개인 정보는 기록하지 않습니다. 피드백은 입력한 내용과 양식에 표시되는 페이지 정보를 저장합니다.",
@@ -530,7 +543,10 @@ const ko: Text = {
 
 const zhs: Text = {
   ...en,
+  navigation: "导航",
   tagline: "NIKKE 个人突袭分数线预测",
+  navRaid: "突袭预测",
+  navCollection: "收藏品升级",
   rehearsal: "演练：模拟赛季，不是真实预测",
   pageOutdated: "当前页面版本过旧，网站已经更新。请刷新页面查看最新内容。",
   sectionFailed: "这部分暂时无法显示。",
@@ -679,7 +695,7 @@ const zhs: Text = {
   feedbackSend: "发送",
   feedbackSent: "已收到，谢谢",
   feedbackClose: "关闭",
-  feedbackGithub: "有 GitHub 账号的话，也可以提交 Issue",
+  support: "在 Ko-fi 赞助",
   feedbackUnavailable: "暂时无法发送反馈。",
   feedbackErrors: { invalid_feedback: "无法读取反馈内容，请检查后重试。", rate_limited: "此网络发送次数过多，请一小时后再试。" } as Record<string, string>,
   notice: "非官方粉丝网站，与 SHIFT UP、Level Infinite 无关。回报和查询只匿名保存服务器、排名、伤害和时间，不会记录任何个人信息。反馈会保存填写的内容和表单中显示的页面信息。",
@@ -689,7 +705,10 @@ const zhs: Text = {
 
 const zht: Text = {
   ...zhs,
+  navigation: "導覽",
   tagline: "NIKKE 個人突襲分數線預測",
+  navRaid: "突襲預測",
+  navCollection: "收藏品升級",
   seasonCol: "賽季",
   rehearsal: "演練：模擬賽季，不是真實預測",
   pageOutdated: "目前頁面版本過舊，網站已經更新。請重新整理頁面查看最新內容。",
@@ -835,7 +854,7 @@ const zht: Text = {
   feedbackSend: "送出",
   feedbackSent: "已收到，謝謝",
   feedbackClose: "關閉",
-  feedbackGithub: "有 GitHub 帳號的話，也可以提交 Issue",
+  support: "在 Ko-fi 贊助",
   feedbackUnavailable: "暫時無法送出回饋。",
   feedbackErrors: { invalid_feedback: "無法讀取回饋內容，請檢查後重試。", rate_limited: "此網路送出次數過多，請一小時後再試。" } as Record<string, string>,
   notice: "非官方粉絲網站，與 SHIFT UP、Level Infinite 無關。回報和查詢只匿名保存伺服器、排名、傷害和時間，不會記錄任何個人資訊。回饋會保存填寫的內容和表單中顯示的頁面資訊。",
@@ -845,7 +864,10 @@ const zht: Text = {
 
 const es: Text = {
   ...en,
+  navigation: "Navegación",
   tagline: "Previsiones de cortes de NIKKE Solo Raid",
+  navRaid: "Predicción",
+  navCollection: "Coleccionables",
   rehearsal: "Ensayo: una temporada simulada, no una previsión real",
   pageOutdated: "Esta página está desactualizada: el sitio ha cambiado. Recárgala para ver lo último.",
   sectionFailed: "No se pudo mostrar esta parte.",
@@ -994,7 +1016,7 @@ const es: Text = {
   feedbackSend: "Enviar",
   feedbackSent: "Recibido, ¡gracias!",
   feedbackClose: "Cerrar",
-  feedbackGithub: "¿Tienes cuenta de GitHub? También puedes abrir un issue",
+  support: "Apoyar en Ko-fi",
   feedbackUnavailable: "Ahora mismo no se pueden enviar comentarios.",
   feedbackErrors: { invalid_feedback: "No se pudo leer el comentario. Revisa el texto e inténtalo de nuevo.", rate_limited: "Demasiados envíos desde esta conexión. Inténtalo de nuevo en una hora." } as Record<string, string>,
   notice: "Sitio de fans no oficial, sin relación con SHIFT UP ni Level Infinite. Los reportes y las consultas se guardan de forma anónima, solo con servidor, posición, daño y hora; no se registra ningún dato personal. Los comentarios se guardan con su texto y los datos de la página que muestra el formulario.",

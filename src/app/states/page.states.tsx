@@ -32,6 +32,7 @@ export default function StatesIndex() {
 
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
+      <title>Text-review preview</title>
       <Typography variant="h1" sx={{ mb: 1 }}>Text review: every state of the page</Typography>
       <Typography variant="body2" sx={{ mb: 1 }}>
         Each link opens the real page in one state, language and theme, from made-up documents

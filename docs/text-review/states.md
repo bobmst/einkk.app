@@ -10,7 +10,7 @@ renders in every language and in light and dark (see "Preview" below).
 
 ## On every page
 
-Header and footer, in every state: `tagline`, `language`, `theme`, the footer links `bossArt`,
+Header, sidebar and footer, in every state: `siteName` (the same in every language), `navigation`, `tagline`, `navRaid`, `navCollection`, `language`, `theme`, the footer links `bossArt`,
 `ikkenLink`, `krFinalsLink`, `feedback`, and `notice`. `yourServer` is the server tabs' label
 for screen readers, present whenever a season is shown.
 
@@ -41,6 +41,27 @@ for screen readers, present whenever a season is shown.
 | `settled-jp` | Settled, JP. | `reportFinal` (narrow screens), `finalsTitle`, `finalsJp`, `finalsForecast`, `finalsError` (outside), curve keys |
 | `settled-no-results` | Settled, no results from this server. | `reportFinal` (narrow screens), `finalsTitle`, `finalsNone` |
 | `ended` | After the final-results window (`closed`): no forms. | `states.closed`, finals keys as `settled-confirmed` |
+
+## The collection page (`/tools/collection`)
+
+Its keys are in `src/lib/collection/text.ts` and its code in `src/app/tools/collection/`. The header is the shared
+one, with `title` in the browser tab; the home page's footer isn't on it. Always shown: `item`, `level`, `exp`,
+`target`, `kits`, `now`, `count`, `chance`, `usage`, `record`, `normal`, `super`, `undo`, `table`, `icons`,
+`percent`, `methods`.
+
+| State | When (code path) | Keys shown |
+|---|---|---|
+| `collection-empty` | No kits entered (`plan.state` is `no-kits`): the chart is for three months of income alone. | `noKits`, `marks`, `goTo` |
+| `collection-plan` | A stock and an unfinished item. | `use`, `items`, `about`, `marks`, `goTo` |
+| `collection-percent` | The same, the chart in percent, with a folded note under it. | as above, and `percentTitle`, `percentHelp` |
+| `collection-run` | Three attempts selected. Change the kit, attempt count or destination, then record and undo. | `used`, `auto`, `times`, `reached` |
+| `collection-target-10` | A target below 15: `count` names it; the chart shows — past it. | `count`, `chance` |
+| `collection-r-item` | An R item: two rows a level. | as `collection-plan` |
+| `collection-few-kits` | Some kits, but under 10 of each. | `needTen` |
+| `collection-done` | The level is at or past the target. | `done` |
+| `collection-invalid` | A field out of range (`wrong`): the chart keeps the last valid input. | `invalid`, `range`, `steps` |
+
+After a batch, a live region announces the new phase and EXP. Undo restores the entire batch.
 
 ## Keys reached by using the page
 

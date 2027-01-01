@@ -7,6 +7,8 @@
 // relative to the moment the preview opens, so a countdown reads the same on any day.
 // The documents follow contracts/*.schema.json (src/preview/states.test.ts checks them),
 // except where a state is about a document the page can't use.
+import { DEFAULT_FORM, type Form, type View } from "@/lib/collection/store";
+import type { CollectionText } from "@/lib/collection/text";
 import type { Text } from "@/lib/i18n";
 import type {
   Finals, FinalsServer, Health, History, HistoryEntry, Latest, Prediction, Season, Server,
@@ -33,9 +35,11 @@ export interface Fixture {
   lastReport?: { season: number; server: Server; score: string };
   /** Added to the page's query, e.g. "frame=preview". */
   search?: string;
+  /** The collection page instead of the dashboard, with these fields and this chart. */
+  collection?: { form: Form; view: View; times?: number };
 }
 
-export type Key = keyof Text | `${keyof Text}.${string}`;
+export type Key = keyof Text | `${keyof Text}.${string}` | `collection.${keyof CollectionText}`;
 
 export interface PreviewState {
   id: string;
@@ -235,6 +239,25 @@ const FINAL_FORM_KEYS: Key[] = ["finalChip", "finalTitle", "finalIntro", "finalO
 function liveDay3(now: number): Latest {
   return latest(season(now, { state: "live", start: -50, end: 70 }),
     predictions(now, { day: 3, known: 2, hoursToClose: 70 }));
+}
+
+const COLLECTION_KEYS: Key[] = ["siteName", "navigation", "navRaid", "navCollection", "collection.title", "collection.item", "collection.level",
+  "collection.exp", "collection.target", "collection.kits", "collection.now", "collection.table", "collection.icons",
+  "collection.percent", "collection.methods"];
+
+function collectionState(id: string, title: string,
+  o: { item?: Form["item"]; level?: string; exp?: string; target?: 5 | 10 | 15; kits?: [string, string, string]; times?: number },
+  view: View, keys: (keyof CollectionText)[]): PreviewState {
+  const item = o.item ?? "SR", [R, SR, SSR] = o.kits ?? ["", "", ""];
+  const form: Form = {
+    ...DEFAULT_FORM, item, kits: { R, SR, SSR },
+    at: { ...DEFAULT_FORM.at, [item]: { level: o.level ?? "0", exp: o.exp ?? "0", target: o.target ?? 15 } },
+  };
+  return {
+    id, title, group: "Collection upgrades (/tools/collection)", server: "jp",
+    keys: [...COLLECTION_KEYS, ...keys.map((k): Key => `collection.${k}`)],
+    build: () => ({ health: HEALTH, now: "missing", history: null, collection: { form, view, times: o.times } }),
+  };
 }
 
 export const STATES: PreviewState[] = [
@@ -451,6 +474,24 @@ export const STATES: PreviewState[] = [
         finals(now, true, -24 * 20, settledServers())),
     }),
   },
+  // The collection page (/tools/collection). It asks the Worker for nothing: only its fields matter.
+  collectionState("collection-empty", "First visit, no kits entered", {}, "icons", ["noKits", "marks"]),
+  collectionState("collection-plan", "A stock and a half-raised SR item",
+    { level: "7", exp: "1200", kits: ["300", "70", "40"] }, "icons",
+    ["use", "count", "items", "chance", "about", "usage", "record", "normal", "super", "undo", "marks", "goTo"]),
+  collectionState("collection-percent", "The same, the chart in percent",
+    { level: "7", exp: "1200", kits: ["300", "70", "40"] }, "percent", ["use", "goTo", "percentTitle", "percentHelp"]),
+  collectionState("collection-target-10", "Target 10, from the start",
+    { target: 10, kits: ["200", "50", "0"] }, "percent", ["count", "chance"]),
+  collectionState("collection-run", "Record three upgrades in one go",
+    { level: "5", kits: ["300", "200", "0"], times: 3 }, "icons", ["use", "used", "auto", "times", "reached", "marks"]),
+  collectionState("collection-r-item", "An R item", { item: "R", level: "2", exp: "400", kits: ["200", "30", "10"] },
+    "icons", ["use", "marks"]),
+  collectionState("collection-few-kits", "Fewer than 10 of every kit", { kits: ["9", "5", "0"] }, "icons",
+    ["needTen"]),
+  collectionState("collection-done", "The item is at its target", { level: "15", kits: ["300", "70", "40"] }, "icons", ["done"]),
+  collectionState("collection-invalid", "Fields that can't be right",
+    { level: "16", exp: "1250", kits: ["-5", "70", "40"] }, "icons", ["invalid", "range", "steps"]),
 ];
 
 export const stateById = (id: string) => STATES.find((s) => s.id === id) ?? null;

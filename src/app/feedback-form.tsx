@@ -4,13 +4,13 @@
 // 1500 characters in every language, counted in code points), the page details sent with it
 // (collapsed, so the player sees exactly what goes), Turnstile, Cancel / Send. The draft stays
 // in localStorage until it is sent. A bottom sheet on phones, centred on desktop. The Worker
-// checks everything again (worker/feedback.ts); GitHub stays as a small link for people with
-// an account.
+// checks everything again (worker/feedback.ts).
 import { useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -24,15 +24,24 @@ import { FEEDBACK_TYPES, LANG_NAMES, serverName, type FeedbackType, type Lang, t
 import type { Health, Season, Server } from "@/lib/outbox";
 import { loadTurnstile } from "./report-form";
 
-export const ISSUES = "https://github.com/bobmst/einkk.app/issues/new/choose";
 /** The most characters a piece of feedback may hold, in every language (the Worker's limit too). */
 export const FEEDBACK_MAX_CHARS = 1500;
 export const FEEDBACK_DRAFT = "einkk.feedback-draft";
 /** Turnstile's widget height, kept free before it renders so the dialog doesn't grow. */
 const TURNSTILE_HEIGHT = 65;
 
+export function FeedbackLink({ t, onOpen }: { t: Text; onOpen: () => void }) {
+  return (
+    <Link component="button" type="button" onClick={onOpen} variant="note" sx={{ color: "text.secondary" }}>
+      {t.feedback}
+    </Link>
+  );
+}
+
 /** What the page showed when the dialog opened: sent with the feedback, and shown in it. */
 export interface PageDetails {
+  /** For collection feedback, this visible line also starts the submitted message. */
+  collectionLine?: string;
   season: number | null;
   server: Server;
   lang: Lang;
@@ -45,9 +54,9 @@ interface Draft { types: FeedbackType[]; text: string }
 /** Characters as players count them: code points, so an emoji or a CJK character is one. */
 export const charCount = (text: string) => [...text].length;
 
-export function readDraft(): Draft {
+export function readDraft(key: string): Draft {
   try {
-    const raw = JSON.parse(localStorage.getItem(FEEDBACK_DRAFT) ?? "null") as Partial<Draft> | null;
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
     const types = Array.isArray(raw?.types)
       ? FEEDBACK_TYPES.filter((type) => (raw.types as unknown[]).includes(type)) : [];
     return { types, text: typeof raw?.text === "string" ? raw.text : "" };
@@ -56,10 +65,10 @@ export function readDraft(): Draft {
   }
 }
 
-function saveDraft(draft: Draft) {
+function saveDraft(key: string, draft: Draft) {
   try {
-    if (!draft.text && !draft.types.length) localStorage.removeItem(FEEDBACK_DRAFT);
-    else localStorage.setItem(FEEDBACK_DRAFT, JSON.stringify(draft));
+    if (!draft.text && !draft.types.length) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(draft));
   } catch {
     // no storage: the draft lives only while the dialog is open
   }
@@ -67,6 +76,7 @@ function saveDraft(draft: Draft) {
 
 /** The page details as one line: S44 · KR · English · revision 12 · Live. */
 export function detailsLine(d: PageDetails, t: Text): string {
+  if (d.collectionLine) return d.collectionLine;
   return [
     d.season !== null ? `S${d.season}` : null,
     serverName(d.lang, d.server),
@@ -77,7 +87,7 @@ export function detailsLine(d: PageDetails, t: Text): string {
 }
 
 export default function FeedbackForm({ open, onClose, health, details, t }: {
-  open: boolean; onClose: () => void; health: Health | null; details: PageDetails; t: Text;
+  open: boolean; onClose: () => void; health: Health | null | undefined; details: PageDetails; t: Text;
 }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth aria-labelledby="feedback-title"
@@ -94,9 +104,10 @@ export default function FeedbackForm({ open, onClose, health, details, t }: {
 }
 
 export function FeedbackBody({ onClose, health, details, t }: {
-  onClose: () => void; health: Health | null; details: PageDetails; t: Text;
+  onClose: () => void; health: Health | null | undefined; details: PageDetails; t: Text;
 }) {
-  const [draft, setDraft] = useState<Draft>(readDraft);
+  const draftKey = details.collectionLine ? `${FEEDBACK_DRAFT}.collection` : FEEDBACK_DRAFT;
+  const [draft, setDraft] = useState<Draft>(() => readDraft(draftKey));
   const [token, setToken] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -109,7 +120,7 @@ export function FeedbackBody({ onClose, health, details, t }: {
   // a frozen preview clock has no intake either (the report form's rule)
   const available = frozenAt() === null && Boolean(health?.intake && health.turnstile_site_key);
 
-  useEffect(() => { saveDraft(draft); }, [draft]);
+  useEffect(() => { saveDraft(draftKey, draft); }, [draftKey, draft]);
 
   useEffect(() => {
     if (!available || sent || !box) return;
@@ -131,7 +142,8 @@ export function FeedbackBody({ onClose, health, details, t }: {
     };
   }, [available, sent, box, attempt, health?.turnstile_site_key, t.feedbackUnavailable]);
 
-  const count = charCount(draft.text);
+  const message = details.collectionLine ? `${details.collectionLine}\n${draft.text}` : draft.text;
+  const count = charCount(message);
   const tooLong = count > FEEDBACK_MAX_CHARS;
   const empty = draft.text.trim() === "";
 
@@ -149,7 +161,7 @@ export function FeedbackBody({ onClose, health, details, t }: {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          types: draft.types, text: draft.text, season: details.season, server: details.server,
+          types: draft.types, text: message, season: details.season, server: details.server,
           lang: details.lang, revision: details.revision, state: details.state, turnstile_token: token,
         }),
       });
@@ -170,12 +182,6 @@ export function FeedbackBody({ onClose, health, details, t }: {
     setSending(false);
   }
 
-  const github = (
-    <Link href={ISSUES} target="_blank" rel="noopener" variant="note" sx={{ color: "text.secondary" }}>
-      {t.feedbackGithub}
-    </Link>
-  );
-
   return (
     <Box ref={body} data-testid="feedback-body" sx={{ display: "flex", flexDirection: "column", minHeight: 0,
       ...(height ? { height } : {}) }}>
@@ -189,13 +195,14 @@ export function FeedbackBody({ onClose, health, details, t }: {
             <Button variant="contained" onClick={onClose}>{t.feedbackClose}</Button>
           </DialogActions>
         </>
+      ) : health === undefined ? (
+        <DialogContent sx={{ textAlign: "center" }}>
+          <CircularProgress size={24} aria-label={t.feedbackTitle} />
+        </DialogContent>
       ) : !available ? (
         <>
           <DialogContent>
-            <Stack spacing={1.5}>
-              <Typography variant="muted">{t.feedbackUnavailable}</Typography>
-              {github}
-            </Stack>
+            <Typography variant="muted">{t.feedbackUnavailable}</Typography>
           </DialogContent>
           <DialogActions>
             <Button onClick={onClose}>{t.feedbackClose}</Button>
@@ -222,7 +229,7 @@ export function FeedbackBody({ onClose, health, details, t }: {
 
               <Stack spacing={0.5}>
                 <TextField label={t.feedbackText} required multiline rows={7} value={draft.text}
-                           placeholder={t.feedbackPlaceholder}
+                           placeholder={details.collectionLine ? undefined : t.feedbackPlaceholder}
                            onChange={(e) => setDraft((d) => ({ ...d, text: e.target.value }))}
                            error={tooLong} slotProps={{ inputLabel: { shrink: true } }} />
                 <Typography variant="note" data-testid="feedback-count" aria-live="polite"
@@ -236,7 +243,7 @@ export function FeedbackBody({ onClose, health, details, t }: {
                 <Typography component="summary" variant="body2" sx={{ color: "text.secondary" }}>
                   {t.feedbackDetails}
                 </Typography>
-                <Typography variant="body2" data-testid="feedback-details" sx={{ mt: 0.5, pl: 2 }}>
+                <Typography variant="body2" data-testid="feedback-details" sx={{ mt: 0.5, pl: 2, overflowWrap: "anywhere" }}>
                   {detailsLine(details, t)}
                 </Typography>
               </Box>
@@ -245,14 +252,11 @@ export function FeedbackBody({ onClose, health, details, t }: {
               {error && <Alert severity="error">{error}</Alert>}
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ justifyContent: "space-between", flexWrap: "wrap", gap: 1, px: 3, pb: 2 }}>
-            {github}
-            <Stack direction="row" spacing={1}>
-              <Button onClick={onClose}>{t.feedbackCancel}</Button>
-              <Button variant="contained" disabled={!token || empty || tooLong || sending} onClick={send}>
-                {sending ? t.sending : t.feedbackSend}
-              </Button>
-            </Stack>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={onClose}>{t.feedbackCancel}</Button>
+            <Button variant="contained" disabled={!token || empty || tooLong || sending} onClick={send}>
+              {sending ? t.sending : t.feedbackSend}
+            </Button>
           </DialogActions>
         </>
       )}

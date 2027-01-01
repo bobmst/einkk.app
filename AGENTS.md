@@ -21,7 +21,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `contracts/` is the boundary with the engine. Change it only through a pull request, bump `schema_version`
   by semver (`contracts/README.md`), and keep every example valid.
 - Player-facing text is in the season survey's five languages (English, 日本語, 한국어, 简体中文,
-  繁體中文) plus Español, all in `src/lib/i18n.ts`. Damage is in 0.1B (1e8) units unless a field says
+  繁體中文) plus Español, in `src/lib/i18n.ts`; the collection page's own text is in
+  `src/lib/collection/text.ts`, so the home page doesn't carry it. Damage is in 0.1B (1e8) units unless a field says
   otherwise; the page shows it as 亿/億/억, or as billions to three decimals in English and Spanish.
 - **New pull requests get a review.** Right after opening a PR, run the `pr-review` skill on it with
   `--comment` (`.claude/skills/pr-review/SKILL.md`), except for a trivially correct change (a typo, a
@@ -34,5 +35,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Every new season needs its boss art.** Once enikk.app shows the boss, run `npm run boss-image -- <season>`,
   commit `public/bosses/s<season>.webp` and release it before the raid opens. Without the file the season card
   shows no image, and nothing reports it.
+- **Issues here are for player feedback only.** Never open an internal ticket in this repository: create it with
+  `gh issue create -R bobmst/solo_raid_predict` (private). A PR names it in full, `Closes bobmst/solo_raid_predict#n`
+  or `Part of bobmst/solo_raid_predict#n`, by number only: never its title or content.
 - Issues use the templates in `.github/ISSUE_TEMPLATE/`. The triage labels are `needs-triage`, `needs-info`,
   `ready-for-agent`, `ready-for-human` and `wontfix`.

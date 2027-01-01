@@ -54,7 +54,8 @@ afterEach(() => {
   window.fetch = realFetch;
 });
 
-describe("layout shift (#137)", () => {
+// Each test loads the whole page afresh, which can pass the default 5 s while the full suite runs.
+describe("layout shift (#137)", { timeout: 60_000 }, () => {
   it("keeps the tabs' room and fills the screen while the first load runs", async () => {
     const { page, LOADING_MIN_HEIGHT, TABS_HEIGHT } = await open("first-load", () => true);
     const loading = byTest(page, "loading");
