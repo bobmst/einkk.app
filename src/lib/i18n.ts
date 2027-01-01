@@ -54,7 +54,7 @@ const ELEMENTS: Record<Lang, Record<Element, string>> = {
 };
 
 const en = {
-  siteName: "Einkk's Simulation Room",
+  siteName: "einkk.app",                                   // in every language: the others take it from here
   navigation: "Navigation",
   tagline: "NIKKE Solo Raid border forecasts",
   navRaid: "Raid forecast",
@@ -219,7 +219,6 @@ export type Text = typeof en;
 
 const ja: Text = {
   ...en,
-  siteName: "Einkkのシミュレーションルーム",
   navigation: "メニュー",
   tagline: "NIKKE ソロレイド ボーダー予測",
   navRaid: "レイド予測",
@@ -382,7 +381,6 @@ const ja: Text = {
 
 const ko: Text = {
   ...en,
-  siteName: "Einkk의 시뮬레이션 룸",
   navigation: "메뉴",
   tagline: "NIKKE 솔로 레이드 커트라인 예측",
   navRaid: "레이드 예측",
@@ -545,7 +543,6 @@ const ko: Text = {
 
 const zhs: Text = {
   ...en,
-  siteName: "英克的模拟室",
   navigation: "导航",
   tagline: "NIKKE 个人突袭分数线预测",
   navRaid: "突袭预测",
@@ -708,7 +705,6 @@ const zhs: Text = {
 
 const zht: Text = {
   ...zhs,
-  siteName: "英克的模擬室",
   navigation: "導覽",
   tagline: "NIKKE 個人突襲分數線預測",
   navRaid: "突襲預測",
@@ -868,7 +864,6 @@ const zht: Text = {
 
 const es: Text = {
   ...en,
-  siteName: "Sala de simulación de Einkk",
   navigation: "Navegación",
   tagline: "Previsiones de cortes de NIKKE Solo Raid",
   navRaid: "Predicción",

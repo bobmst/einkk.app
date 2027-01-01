@@ -10,7 +10,7 @@ renders in every language and in light and dark (see "Preview" below).
 
 ## On every page
 
-Header, sidebar and footer, in every state: `siteName`, `navigation`, `tagline`, `navRaid`, `navCollection`, `language`, `theme`, the footer links `bossArt`,
+Header, sidebar and footer, in every state: `siteName` (the same in every language), `navigation`, `tagline`, `navRaid`, `navCollection`, `language`, `theme`, the footer links `bossArt`,
 `ikkenLink`, `krFinalsLink`, `feedback`, and `notice`. `yourServer` is the server tabs' label
 for screen readers, present whenever a season is shown.
 

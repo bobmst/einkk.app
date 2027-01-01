@@ -67,10 +67,16 @@ it("has language and theme in the top bar too, and both work", () => {
 
 it("names the tab in the player's language, the raid's title kept as it is", () => {
   open("zhs");
-  expect(document.title).toBe("英克的模拟室 — NIKKE Solo Raid border forecasts");
+  expect(document.title).toBe("einkk.app — NIKKE Solo Raid border forecasts");
   unmount();
   open("es", "collection");
-  expect(document.title).toBe("Sala de simulación de Einkk — tagline");
+  expect(document.title).toBe("einkk.app — tagline");
+});
+
+it("has the same name in every language", () => {
+  for (const lang of LANGS) expect(text(lang).siteName).toBe("einkk.app");
+  open("ja");
+  expect(sidebar().textContent).toContain("einkk.app");
 });
 
 it.each(["raid", "collection"] as const)("only offers support in the expanded %s sidebar", (page) => {
