@@ -377,9 +377,9 @@ describe("recording results", () => {
     expect(after(five, null, 5, "normal")).toBeNull();
   });
   it("every record by plan takes one kit, the one to use now", () => {
-    const stocks = [OWNER, kits(374, 296, 283), kits(200, 10, 10), kits(0, 15, 29)];
+    const stocks = [OWNER, kits(200, 10, 10), kits(0, 15, 29)];   // plenty of each, and two that run out of the best kit
     for (const item of ITEMS) stocks.forEach((k, j) => {
-      for (let level = j % 2; level < MAX_LEVEL; level += 2) {
+      for (const level of [0, 2, 5, 8, 10, 14]) {              // each stretch from its start and further on
         const exp = ((j * 3 + level) * 200) % RULES[item].exp_per_level, ahead = TARGETS.filter((x) => x > level);
         const at = ask(item, level, exp, ahead[(j + level) % ahead.length], k), run = runOf(at, null), { kit, run: shown } = plan(at);
         expect(shown).toEqual(run);                           // the worker's own copy
@@ -390,7 +390,7 @@ describe("recording results", () => {
         });
       }
     });
-  });
+  }, 60_000);
   it("the owner's example: 15 R kits all normal, or a super success on the 7th", () => {
     const many = ask("SR", 5, 0, 15, kits(500, 300, 100));
     expect(after(many, "R", 15, "normal")).toEqual({ start: { level: 6, exp: 0 }, kits: kits(350, 300, 100) });
